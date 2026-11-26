@@ -208,10 +208,14 @@ class GainConfig:
                     return float(src[k]) / 100.0
             return default
 
+        beta_val = src.get("beta", src.get("beta_per_m", None))
+        if beta_val is None and "beta_per_cm" in src:
+            beta_val = float(src["beta_per_cm"]) * 100.0
+
         return cls(
             r0_m=_get_m(("r0_m", "r0"), ("r0_cm",), 0.50),
             gamma=float(src.get("gamma", 1.30)),
-            beta=float(src.get("beta", 1.50)),
+            beta=float(1.50 if beta_val is None else beta_val),
             r_cut_m=_get_m(("r_cut_m", "r_cut"), ("r_cut_cm",), 0.75),
             r_max_m=_get_m(("r_max_m", "r_max"), ("r_max_cm",), 2.45),
             p=float(src.get("p", 6.0)),

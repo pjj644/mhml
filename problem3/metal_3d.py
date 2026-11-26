@@ -201,29 +201,30 @@ def _parabolic_peak_3d(vol: np.ndarray, ix: int, iy: int, iz: int, grid: VoxelGr
 
 
 def _compute_z_extent_fwhm(z_cm: np.ndarray, z_prof: np.ndarray, frac: float = 0.5) -> float:
-    """Compute continuous extent (cm) along z where `z_prof >= frac * max(z_prof)`."""
+    """Compute contiguous main-peak FWHM (cm) along z where `z_prof >= frac * max(z_prof)`."""
     if z_prof.size < 2 or float(np.max(z_prof)) <= 0.0:
         return 0.0
-    thresh = frac * float(np.max(z_prof))
-    above = z_prof >= thresh
-    idx = np.flatnonzero(above)
-    if idx.size == 0:
-        return 0.0
-    i_lo, i_hi = int(idx[0]), int(idx[-1])
+    i_pk = int(np.argmax(z_prof))
+    thresh = frac * float(z_prof[i_pk])
+    i_lo = i_pk
+    while i_lo > 0 and z_prof[i_lo - 1] >= thresh:
+        i_lo -= 1
+    i_hi = i_pk
+    while i_hi < z_prof.size - 1 and z_prof[i_hi + 1] >= thresh:
+        i_hi += 1
+
     dz = float(z_cm[1] - z_cm[0])
-    z_lo = float(z_cm[i_lo])
-    if i_lo > 0 and z_prof[i_lo] > z_prof[i_lo - 1]:
-        t = (thresh - float(z_prof[i_lo - 1])) / float(z_prof[i_lo] - z_prof[i_lo - 1])
+    if i_lo > 0:
+        t = (thresh - float(z_prof[i_lo - 1])) / max(float(z_prof[i_lo] - z_prof[i_lo - 1]), 1e-18)
         z_lo = float(z_cm[i_lo - 1]) + float(np.clip(t, 0.0, 1.0)) * dz
     else:
-        z_lo = float(z_cm[i_lo]) - 0.5 * dz if i_lo == 0 else z_lo
+        z_lo = float(z_cm[0]) - 0.5 * dz
 
-    z_hi = float(z_cm[i_hi])
-    if i_hi < z_prof.size - 1 and z_prof[i_hi] > z_prof[i_hi + 1]:
-        t = (float(z_prof[i_hi]) - thresh) / float(z_prof[i_hi] - z_prof[i_hi + 1])
+    if i_hi < z_prof.size - 1:
+        t = (float(z_prof[i_hi]) - thresh) / max(float(z_prof[i_hi] - z_prof[i_hi + 1]), 1e-18)
         z_hi = float(z_cm[i_hi]) + float(np.clip(t, 0.0, 1.0)) * dz
     else:
-        z_hi = float(z_cm[i_hi]) + 0.5 * dz if i_hi == z_prof.size - 1 else z_hi
+        z_hi = float(z_cm[-1]) + 0.5 * dz
 
     return max(0.0, z_hi - z_lo)
 

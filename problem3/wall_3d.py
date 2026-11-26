@@ -289,12 +289,19 @@ def analyze_through_wall_shadow_3d(
     volume: np.ndarray,
     grid: VoxelGrid3D,
     front_wall: PlaneFitResult,
-    back_y_bounds_cm: tuple[float, float] = (175.0, 240.0),
+    back_wall: PlaneFitResult | None = None,
+    back_y_bounds_cm: tuple[float, float] = (188.0, 236.0),
 ) -> dict[str, float]:
     """Compare Back Wall B amplitude and apparent y-position behind vs outside Front Wall A."""
     x_cm = grid.x_cm
     y_cm = grid.y_cm
-    iy_mask = (y_cm >= back_y_bounds_cm[0]) & (y_cm <= back_y_bounds_cm[1])
+    if back_wall is not None:
+        y_center = back_wall.y_at_x0_zmid_cm
+        lo = max(float(y_cm[0]), y_center - 12.0)
+        hi = min(float(y_cm[-1]), y_center + 28.0)
+    else:
+        lo, hi = back_y_bounds_cm
+    iy_mask = (y_cm >= lo) & (y_cm <= hi)
     iy_idx = np.flatnonzero(iy_mask)
     y_sub = y_cm[iy_idx]
     dy_cm = float(y_cm[1] - y_cm[0]) if y_cm.size > 1 else 1.0
@@ -354,36 +361,43 @@ def _compute_wall_slice_metrics(
     slice_xy: np.ndarray,
     x_cm: np.ndarray,
     y_cm: np.ndarray,
+    gain_y: np.ndarray | None = None,
     wall_a_y: tuple[float, float] = (25.0, 85.0),
-    wall_b_y: tuple[float, float] = (180.0, 235.0),
-    clutter_y: tuple[float, float] = (105.0, 165.0),
+    wall_b_y: tuple[float, float] = (185.0, 235.0),
+    clutter_a_y: tuple[float, float] = (90.0, 130.0),
+    clutter_b_y: tuple[float, float] = (115.0, 175.0),
 ) -> dict[str, float]:
     """Compute Front Wall A SCR, Back Wall B SCR, CNR, and background clutter RMS."""
     mask_a = (y_cm >= wall_a_y[0]) & (y_cm <= wall_a_y[1])
     mask_b = (y_cm >= wall_b_y[0]) & (y_cm <= wall_b_y[1])
-    mask_c = (y_cm >= clutter_y[0]) & (y_cm <= clutter_y[1])
+    mask_ca = (y_cm >= clutter_a_y[0]) & (y_cm <= clutter_a_y[1])
+    mask_cb = (y_cm >= clutter_b_y[0]) & (y_cm <= clutter_b_y[1])
 
-    reg_a = slice_xy[:, mask_a]
-    reg_b = slice_xy[:, mask_b]
-    reg_c = slice_xy[:, mask_c]
+    # De-gain for Wall A SCR so far-range amplification doesn't distort near-range clutter ratio
+    slice_degain = slice_xy if gain_y is None else (slice_xy / np.maximum(gain_y[None, :], 1e-6))
 
+    reg_a = slice_degain[:, mask_a]
+    reg_ca = slice_degain[:, mask_ca]
     peak_a = float(np.max(reg_a))
-    peak_b = float(np.max(reg_b))
-    clutter_rms = float(np.sqrt(np.mean(reg_c**2))) + 1e-18
-    clutter_mean = float(np.mean(reg_c))
-    clutter_std = float(np.std(reg_c)) + 1e-18
+    clutter_a_rms = float(np.sqrt(np.mean(reg_ca**2))) + 1e-18
 
-    # Mean ridge peak across x
+    reg_b = slice_xy[:, mask_b]
+    reg_cb = slice_xy[:, mask_cb]
+    peak_b = float(np.max(reg_b))
+    clutter_b_rms = float(np.sqrt(np.mean(reg_cb**2))) + 1e-18
+    clutter_b_mean = float(np.mean(reg_cb))
+    clutter_b_std = float(np.std(reg_cb)) + 1e-18
+
     b_ridge_mean = float(np.mean(np.max(reg_b, axis=1)))
-    scr_a_db = float(20.0 * np.log10(peak_a / clutter_rms))
-    scr_b_db = float(20.0 * np.log10(peak_b / clutter_rms))
-    cnr_b = float((b_ridge_mean - clutter_mean) / clutter_std)
-    b_to_a_ratio = float(peak_b / max(peak_a, 1e-18))
+    scr_a_db = float(20.0 * np.log10(peak_a / clutter_a_rms))
+    scr_b_db = float(20.0 * np.log10(peak_b / clutter_b_rms))
+    cnr_b = float((b_ridge_mean - clutter_b_mean) / clutter_b_std)
+    b_to_a_ratio = float(peak_b / max(float(np.max(slice_xy[:, mask_a])), 1e-18))
 
     return {
         "peak_a": peak_a,
         "peak_b": peak_b,
-        "clutter_rms": clutter_rms,
+        "clutter_rms": clutter_b_rms,
         "scr_a_db": scr_a_db,
         "scr_b_db": scr_b_db,
         "cnr_b": cnr_b,
@@ -401,16 +415,21 @@ def compare_3d_vs_2d_wall(
     iz = int(np.argmin(np.abs(result_3d.grid.z_cm - z_slice_cm)))
     slice_3d = result_3d.v_cf[:, :, iz]
     slice_2d = result_2d_row.v_cf[:, :, 0]
+    g_y = (
+        result_3d.gain_config.evaluate_numpy(result_3d.grid.y_m)
+        if result_3d.gain_config.enabled
+        else None
+    )
 
-    m3d = _compute_wall_slice_metrics(slice_3d, result_3d.grid.x_cm, result_3d.grid.y_cm)
-    m2d = _compute_wall_slice_metrics(slice_2d, result_2d_row.grid.x_cm, result_2d_row.grid.y_cm)
+    m3d = _compute_wall_slice_metrics(slice_3d, result_3d.grid.x_cm, result_3d.grid.y_cm, gain_y=g_y)
+    m2d = _compute_wall_slice_metrics(slice_2d, result_2d_row.grid.x_cm, result_2d_row.grid.y_cm, gain_y=g_y)
 
     # Also compare raw BP (without CF) to isolate array spatial filtering gain
     m3d_bp = _compute_wall_slice_metrics(
-        result_3d.v_bp_abs[:, :, iz], result_3d.grid.x_cm, result_3d.grid.y_cm
+        result_3d.v_bp_abs[:, :, iz], result_3d.grid.x_cm, result_3d.grid.y_cm, gain_y=g_y
     )
     m2d_bp = _compute_wall_slice_metrics(
-        result_2d_row.v_bp_abs[:, :, 0], result_2d_row.grid.x_cm, result_2d_row.grid.y_cm
+        result_2d_row.v_bp_abs[:, :, 0], result_2d_row.grid.x_cm, result_2d_row.grid.y_cm, gain_y=g_y
     )
 
     return {
@@ -483,7 +502,9 @@ def analyze_wall_3d(
         seed=43,
     )
 
-    shadow = analyze_through_wall_shadow_3d(vol_cf, grid, plane_a, back_y_bounds_cm=back_y_bounds_cm)
+    shadow = analyze_through_wall_shadow_3d(
+        vol_cf, grid, plane_a, back_wall=plane_b, back_y_bounds_cm=back_y_bounds_cm
+    )
     comp_3d_2d = (
         compare_3d_vs_2d_wall(result_3d, result_2d_row) if result_2d_row is not None else None
     )
