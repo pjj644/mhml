@@ -17,6 +17,14 @@ __pycache__/
 *.tmp
 *.log
 
+# LaTeX auxiliary build artifacts (keep paper/main.tex and paper/main.pdf)
+*.aux
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
 # OS & IDE files
 .DS_Store
 Thumbs.db
