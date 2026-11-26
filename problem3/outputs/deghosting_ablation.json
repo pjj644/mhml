@@ -1,0 +1,518 @@
+{
+  "architecture": "Option A: Calibration-only optional causal minimum-phase +114 cm RF feeder de-ghosting module & full-pipeline ablation (baseline primary pipeline preserved intact)",
+  "calibration_source": "Problem 1 10 odd metal plates ONLY (zero test, wall, or imaging leakage)",
+  "calibration_params": {
+    "n_cal_records": 10,
+    "cal_record_names": [
+      "data2-48cm",
+      "data13-52cm",
+      "data3-54cm",
+      "data16-59cm",
+      "data11-62cm",
+      "data20-68cm",
+      "data10-70cm",
+      "data19-74cm",
+      "data8-83cm",
+      "data7-91cm"
+    ],
+    "dtau_s": 7.595e-09,
+    "dtau_ns": 7.595,
+    "delta_d_cm": 113.8461859255,
+    "alpha_abs_min": 0.16191402292006774,
+    "alpha_abs_median": 0.32201375676480415,
+    "alpha_abs_max": 0.511617309079424,
+    "minimum_phase_stable": true,
+    "phase_coh_min": 0.9317391816980534,
+    "phase_coh_p10": 0.9612178962441559,
+    "phase_coh_median": 0.9798677962928559,
+    "phase_coh_p90": 0.9913774940010739,
+    "filter_gain_min": 0.6615431038446192,
+    "filter_gain_max": 2.0474535576087898,
+    "per_row_summary": [
+      {
+        "row": 1,
+        "alpha_abs_median": 0.18624716105874814,
+        "alpha_abs_mean": 0.19900511039173097,
+        "phase_coh_median": 0.9700073712296349
+      },
+      {
+        "row": 2,
+        "alpha_abs_median": 0.3282744955418109,
+        "alpha_abs_mean": 0.3341912656995638,
+        "phase_coh_median": 0.9858437902811106
+      },
+      {
+        "row": 3,
+        "alpha_abs_median": 0.3917117893032216,
+        "alpha_abs_mean": 0.4031337198695909,
+        "phase_coh_median": 0.9893125959108264
+      },
+      {
+        "row": 4,
+        "alpha_abs_median": 0.4155863749555879,
+        "alpha_abs_mean": 0.4253139025625506,
+        "phase_coh_median": 0.9851722305429707
+      },
+      {
+        "row": 5,
+        "alpha_abs_median": 0.3388185914713475,
+        "alpha_abs_mean": 0.33694530906048203,
+        "phase_coh_median": 0.9809691992533682
+      },
+      {
+        "row": 6,
+        "alpha_abs_median": 0.3407864273316219,
+        "alpha_abs_mean": 0.34742284500468423,
+        "phase_coh_median": 0.9883679518377975
+      },
+      {
+        "row": 7,
+        "alpha_abs_median": 0.272093979857706,
+        "alpha_abs_mean": 0.27930358394585353,
+        "phase_coh_median": 0.9735352624292675
+      },
+      {
+        "row": 8,
+        "alpha_abs_median": 0.19314841441572722,
+        "alpha_abs_mean": 0.2006655003972821,
+        "phase_coh_median": 0.9701370302870258
+      }
+    ]
+  },
+  "p1_oos": {
+    "Metal Cal": {
+      "baseline": {
+        "rmse_cm": 0.35742132001322635,
+        "mae_cm": 0.25499999999999134,
+        "bias_cm": 0.005000000000032201,
+        "ghost_114cm_pct": 28.70371159178967,
+        "ghost_29cm_pct": 17.64591631805134
+      },
+      "causal_deghosted": {
+        "rmse_cm": 0.3724916106437732,
+        "mae_cm": 0.2849999999999808,
+        "bias_cm": -0.04499999999996729,
+        "ghost_114cm_pct": 3.9810437662434097,
+        "ghost_29cm_pct": 18.21482398329597,
+        "target_preservation_pct": 99.96474995954874,
+        "late_noise_delta_db": 0.5117316578777641
+      },
+      "ghost_114cm_suppression_db": -17.158822111993604
+    },
+    "Metal Test": {
+      "baseline": {
+        "rmse_cm": 0.45579600700313694,
+        "mae_cm": 0.3550000000000081,
+        "bias_cm": 0.02500000000003444,
+        "ghost_114cm_pct": 28.636995071349553,
+        "ghost_29cm_pct": 17.428531294168813
+      },
+      "causal_deghosted": {
+        "rmse_cm": 0.4522167621838032,
+        "mae_cm": 0.360000000000002,
+        "bias_cm": -0.029999999999967275,
+        "ghost_114cm_pct": 4.108202149359006,
+        "ghost_29cm_pct": 17.99209802131257,
+        "target_preservation_pct": 99.97459022499235,
+        "late_noise_delta_db": 0.4917010422517996
+      },
+      "ghost_114cm_suppression_db": -16.86551278597612
+    },
+    "Wall Cal (Cross-Target)": {
+      "baseline": {
+        "rmse_cm": 0.821735967327738,
+        "mae_cm": 0.6550000000000378,
+        "bias_cm": 0.6550000000000378,
+        "ghost_114cm_pct": 29.640078965303907,
+        "ghost_29cm_pct": 19.080804030924426
+      },
+      "causal_deghosted": {
+        "rmse_cm": 0.7937253933194081,
+        "mae_cm": 0.620000000000035,
+        "bias_cm": 0.620000000000035,
+        "ghost_114cm_pct": 3.433089936562,
+        "ghost_29cm_pct": 19.347106100027602,
+        "target_preservation_pct": 100.02735745524365,
+        "late_noise_delta_db": -0.028149387505884877
+      },
+      "ghost_114cm_suppression_db": -18.72388351109209
+    },
+    "Wall Test (Cross-Target)": {
+      "baseline": {
+        "rmse_cm": 0.7541551564499592,
+        "mae_cm": 0.6150000000000366,
+        "bias_cm": 0.5950000000000388,
+        "ghost_114cm_pct": 30.371411948307838,
+        "ghost_29cm_pct": 20.1473275281083
+      },
+      "causal_deghosted": {
+        "rmse_cm": 0.7387489424696744,
+        "mae_cm": 0.5950000000000366,
+        "bias_cm": 0.5650000000000388,
+        "ghost_114cm_pct": 4.078472739480352,
+        "ghost_29cm_pct": 20.591079662160645,
+        "target_preservation_pct": 100.09472524663532,
+        "late_noise_delta_db": -0.022584395858998442
+      },
+      "ghost_114cm_suppression_db": -17.439348372877525
+    }
+  },
+  "p2_wall_2d": {
+    "baseline": {
+      "blob_rel_A_db": -1.4112651078616283,
+      "cavity_rms_rel_A_db": -13.585880134312319,
+      "scr_B_db": 20.601698186718007,
+      "cnr_B_db": 16.83167175020817,
+      "scr_B_occ_db": 1.240677555810124,
+      "cnr_B_occ_db": -6.609990024417398,
+      "sidelobe_rise_A_db": 6.69546333873933,
+      "far_noise_rel_db": -24.33288202463849,
+      "wall_a": {
+        "angle_deg": 12.244686812536127,
+        "angle_error_deg": -0.9564003631694522,
+        "mid_normal_offset_cm": 3.4932454153458377,
+        "orth_rmse_cm": 1.486226520663741
+      },
+      "wall_b": {
+        "angle_deg": -0.9181863450726907,
+        "mid_y_error_cm": 6.784483909233813,
+        "orth_rmse_cm": 1.8214776697340707
+      },
+      "dielectric": {
+        "pre_clamp_occ": 0.006134969325153374,
+        "full_shift_cm": -8.045755968526976,
+        "left_shift_cm": -7.532517390530984,
+        "right_shift_cm": -8.381711221645503,
+        "left_core_x_cm": [
+          36.0,
+          62.0
+        ],
+        "eps_r_scan": [
+          {
+            "eps_r": 2.0,
+            "left_peak_gain_db": 5.551719832782539,
+            "left_mean_change_db": 7.760177804054492,
+            "left_peak_xy_cm": [
+              41.0,
+              213.5
+            ],
+            "left_fixed_scr_before_db": -0.0991712404752024,
+            "left_fixed_scr_after_db": 5.452548592307337,
+            "right_peak_gain_db": 8.817921884406324,
+            "right_mean_change_db": 2.1944576118261887
+          },
+          {
+            "eps_r": 2.5,
+            "left_peak_gain_db": 6.169684205536856,
+            "left_mean_change_db": 4.472782577185532,
+            "left_peak_xy_cm": [
+              56.5,
+              214.5
+            ],
+            "left_fixed_scr_before_db": -0.0991712404752024,
+            "left_fixed_scr_after_db": 6.070512965061653,
+            "right_peak_gain_db": 3.2086946506199454,
+            "right_mean_change_db": 0.8315345380927125
+          },
+          {
+            "eps_r": 3.0,
+            "left_peak_gain_db": 4.1927822065384115,
+            "left_mean_change_db": -1.2778645922586065,
+            "left_peak_xy_cm": [
+              57.0,
+              212.5
+            ],
+            "left_fixed_scr_before_db": -0.0991712404752024,
+            "left_fixed_scr_after_db": 4.093610966063211,
+            "right_peak_gain_db": -0.7205563781010402,
+            "right_mean_change_db": -4.770737242821993
+          },
+          {
+            "eps_r": 3.5,
+            "left_peak_gain_db": -0.7021945725755308,
+            "left_mean_change_db": -1.2902774872484146,
+            "left_peak_xy_cm": [
+              39.0,
+              213.5
+            ],
+            "left_fixed_scr_before_db": -0.0991712404752024,
+            "left_fixed_scr_after_db": -0.801365813050733,
+            "right_peak_gain_db": -1.1507852983490632,
+            "right_mean_change_db": -6.3547685174044934
+          },
+          {
+            "eps_r": 4.0,
+            "left_peak_gain_db": -4.448530038460946,
+            "left_mean_change_db": -3.8689397170788937,
+            "left_peak_xy_cm": [
+              40.5,
+              211.5
+            ],
+            "left_fixed_scr_before_db": -0.0991712404752024,
+            "left_fixed_scr_after_db": -4.547701278936149,
+            "right_peak_gain_db": -0.8521687107349252,
+            "right_mean_change_db": -6.854920808759635
+          },
+          {
+            "eps_r": 4.5,
+            "left_peak_gain_db": -4.1278075554455755,
+            "left_mean_change_db": -7.254162810201201,
+            "left_peak_xy_cm": [
+              55.0,
+              211.5
+            ],
+            "left_fixed_scr_before_db": -0.0991712404752024,
+            "left_fixed_scr_after_db": -4.226978795920778,
+            "right_peak_gain_db": -1.5922863071176285,
+            "right_mean_change_db": -8.450241348331001
+          }
+        ]
+      }
+    },
+    "causal_deghosted": {
+      "blob_rel_A_db": -12.32083795450863,
+      "cavity_rms_rel_A_db": -26.0977029591041,
+      "scr_B_db": 32.95094253426014,
+      "cnr_B_db": 30.46067339998142,
+      "scr_B_occ_db": 11.729103705563034,
+      "cnr_B_occ_db": 5.839046391691766,
+      "sidelobe_rise_A_db": 6.72293076981094,
+      "far_noise_rel_db": -26.031813871531668,
+      "wall_a": {
+        "angle_deg": 12.302305455608693,
+        "angle_error_deg": -0.8987817200968866,
+        "mid_normal_offset_cm": 3.3944547282926605,
+        "orth_rmse_cm": 1.4926796478004265
+      },
+      "wall_b": {
+        "angle_deg": -0.6527669188623618,
+        "mid_y_error_cm": 5.977669543183083,
+        "orth_rmse_cm": 2.005493738715632
+      },
+      "dielectric": {
+        "pre_clamp_occ": 0.049079754601226995,
+        "full_shift_cm": 12.231874055380416,
+        "left_shift_cm": 12.5825099978413,
+        "right_shift_cm": -0.46302797103635385,
+        "left_core_x_cm": [
+          36.0,
+          62.0
+        ],
+        "eps_r_scan": [
+          {
+            "eps_r": 2.0,
+            "left_peak_gain_db": 6.911639591735233,
+            "left_mean_change_db": 10.508375317127394,
+            "left_peak_xy_cm": [
+              36.0,
+              209.5
+            ],
+            "left_fixed_scr_before_db": 11.729103705563034,
+            "left_fixed_scr_after_db": 18.640743297298265,
+            "right_peak_gain_db": 12.51830255758871,
+            "right_mean_change_db": 10.010067480211898
+          },
+          {
+            "eps_r": 2.5,
+            "left_peak_gain_db": 3.594068742961966,
+            "left_mean_change_db": 7.6417025489361965,
+            "left_peak_xy_cm": [
+              56.0,
+              215.5
+            ],
+            "left_fixed_scr_before_db": 11.729103705563034,
+            "left_fixed_scr_after_db": 15.323172448524998,
+            "right_peak_gain_db": 4.613035744841641,
+            "right_mean_change_db": 7.327877726109468
+          },
+          {
+            "eps_r": 3.0,
+            "left_peak_gain_db": 1.3235892870631225,
+            "left_mean_change_db": 0.6945848463661795,
+            "left_peak_xy_cm": [
+              56.5,
+              214.0
+            ],
+            "left_fixed_scr_before_db": 11.729103705563034,
+            "left_fixed_scr_after_db": 13.052692992626154,
+            "right_peak_gain_db": -1.8536794165427473,
+            "right_mean_change_db": -0.5043647234005815
+          },
+          {
+            "eps_r": 3.5,
+            "left_peak_gain_db": 0.21519595323101215,
+            "left_mean_change_db": 1.314602195430328,
+            "left_peak_xy_cm": [
+              39.0,
+              214.0
+            ],
+            "left_fixed_scr_before_db": 11.729103705563034,
+            "left_fixed_scr_after_db": 11.944299658794044,
+            "right_peak_gain_db": -1.127124900848957,
+            "right_mean_change_db": -2.429658844963461
+          },
+          {
+            "eps_r": 4.0,
+            "left_peak_gain_db": -3.303959034298009,
+            "left_mean_change_db": -1.1803500184637927,
+            "left_peak_xy_cm": [
+              40.5,
+              212.5
+            ],
+            "left_fixed_scr_before_db": 11.729103705563034,
+            "left_fixed_scr_after_db": 8.425144671265022,
+            "right_peak_gain_db": -1.1490095787883452,
+            "right_mean_change_db": -2.6786532595898365
+          },
+          {
+            "eps_r": 4.5,
+            "left_peak_gain_db": -4.685667860793458,
+            "left_mean_change_db": -6.3329188941612,
+            "left_peak_xy_cm": [
+              55.0,
+              214.0
+            ],
+            "left_fixed_scr_before_db": 11.729103705563034,
+            "left_fixed_scr_after_db": 7.043435844769573,
+            "right_peak_gain_db": -1.9019854104289156,
+            "right_mean_change_db": -3.34197759616667
+          }
+        ]
+      }
+    }
+  },
+  "p3_wall_3d": {
+    "baseline": {
+      "wall_a_az_deg": 12.214552105585412,
+      "wall_a_tilt_deg": 1.1244262871339317,
+      "wall_a_inlier_fraction": 0.7351778656126482,
+      "wall_a_rmse_cm": 2.0452787311635734,
+      "wall_b_az_deg": 0.13200926184929002,
+      "wall_b_tilt_deg": 0.9044345537652603,
+      "wall_b_inlier_fraction": 0.8478715980460573,
+      "wall_b_rmse_cm": 1.9406893707094042,
+      "cf_scr_a_3d_db": 40.17642627542432,
+      "cf_scr_b_3d_db": 23.747536124292154,
+      "cf_cnr_b_3d_db": 20.899821106765884,
+      "cf_scr_b_gain_3d_vs_2d_db": 2.519219389963787,
+      "blob_rel_A_db": 5.403778801764428,
+      "cavity_rms_rel_A_db": -10.537685405812764,
+      "shadow_atten_db": -20.67669089043815,
+      "left_half_delay_cm": 7.682253612919851,
+      "nyq_1st_peak_a_drop_db": -19.760157973258018,
+      "nyq_1st_scr_a_on_wall_db": 20.031030098298004,
+      "nyq_1st_delta_scr_b_db": 20.91385634044991
+    },
+    "causal_deghosted": {
+      "wall_a_az_deg": 12.287647037402845,
+      "wall_a_tilt_deg": 1.238611106384609,
+      "wall_a_inlier_fraction": 0.7310344827586207,
+      "wall_a_rmse_cm": 2.0393087860668504,
+      "wall_b_az_deg": 0.07349647335459059,
+      "wall_b_tilt_deg": 0.3042056660884262,
+      "wall_b_inlier_fraction": 0.9759422614274258,
+      "wall_b_rmse_cm": 1.558736624496246,
+      "cf_scr_a_3d_db": 39.93484411597319,
+      "cf_scr_b_3d_db": 46.61999689168291,
+      "cf_cnr_b_3d_db": 44.55413490385429,
+      "cf_scr_b_gain_3d_vs_2d_db": 12.912875012830838,
+      "blob_rel_A_db": -15.309542047604348,
+      "cavity_rms_rel_A_db": -34.55500516844802,
+      "shadow_atten_db": -24.40326827620135,
+      "left_half_delay_cm": 19.154633004510544,
+      "nyq_1st_peak_a_drop_db": -20.054580451120515,
+      "nyq_1st_scr_a_on_wall_db": 33.009937388106906,
+      "nyq_1st_delta_scr_b_db": 4.90533162962938
+    }
+  },
+  "p3_metal_3d": {
+    "baseline": {
+      "bg_wall_az_deg": 1.2586324899653203,
+      "bg_wall_tilt_deg": 0.23824489183690692,
+      "bg_wall_inlier_fraction": 0.9857040743388135,
+      "bg_wall_rmse_cm": 1.5853766112676182,
+      "occlusion_drop_db": -4.408880766447079,
+      "shovel_114cm_ghost_rel_db": -16.01766910497797,
+      "rcs_ratio_pillar_over_shovel": 4.020834666055843,
+      "targets": [
+        {
+          "semantic_label": "Metal Pillar (金属柱)",
+          "centroid_xyz_cm": [
+            29.254647575536556,
+            146.91307443642802,
+            47.972870899251895
+          ],
+          "scr_3d_db": 57.37059302412494,
+          "rcs_amp_proxy": 25828129613.38024,
+          "z_psf_symmetry_score": 0.6486468205987042,
+          "pillar_continuity_score": 0.7654731125342489,
+          "cfar_covers_6db": true,
+          "fista_y_err_cm": 2.0,
+          "z_fwhm_cf_bp_same_slice_cm": 22.486764803751463,
+          "z_fwhm_fista_cm": 9.189304952777718
+        },
+        {
+          "semantic_label": "Metal Shovel (金属铲)",
+          "centroid_xyz_cm": [
+            96.41345794711685,
+            81.8881775475506,
+            46.45899499531656
+          ],
+          "scr_3d_db": 44.9852383354089,
+          "rcs_amp_proxy": 6423574147.781566,
+          "z_psf_symmetry_score": 0.45483501525417325,
+          "pillar_continuity_score": 0.2862678053921899,
+          "cfar_covers_6db": true,
+          "fista_y_err_cm": 0.0,
+          "z_fwhm_cf_bp_same_slice_cm": 14.957032038303858,
+          "z_fwhm_fista_cm": 11.533334007348913
+        }
+      ]
+    },
+    "causal_deghosted": {
+      "bg_wall_az_deg": 0.8344986825213538,
+      "bg_wall_tilt_deg": 0.7406130365617618,
+      "bg_wall_inlier_fraction": 0.998576512455516,
+      "bg_wall_rmse_cm": 1.4255603352207646,
+      "occlusion_drop_db": -5.214827225015387,
+      "shovel_114cm_ghost_rel_db": -20.55299168352887,
+      "rcs_ratio_pillar_over_shovel": 4.026509569510346,
+      "targets": [
+        {
+          "semantic_label": "Metal Pillar (金属柱)",
+          "centroid_xyz_cm": [
+            29.26165117594087,
+            146.8688379069917,
+            47.95894975055235
+          ],
+          "scr_3d_db": 56.67573148095954,
+          "rcs_amp_proxy": 25820966407.213013,
+          "z_psf_symmetry_score": 0.6432962971106271,
+          "pillar_continuity_score": 0.7629037821786255,
+          "cfar_covers_6db": true,
+          "fista_y_err_cm": 2.0,
+          "z_fwhm_cf_bp_same_slice_cm": 22.465778528802254,
+          "z_fwhm_fista_cm": 9.217097473703305
+        },
+        {
+          "semantic_label": "Metal Shovel (金属铲)",
+          "centroid_xyz_cm": [
+            96.41155074587687,
+            81.8747752494435,
+            46.45968212126903
+          ],
+          "scr_3d_db": 44.29271416095784,
+          "rcs_amp_proxy": 6412741845.377767,
+          "z_psf_symmetry_score": 0.4536938520190275,
+          "pillar_continuity_score": 0.28559129238620184,
+          "cfar_covers_6db": true,
+          "fista_y_err_cm": 0.0,
+          "z_fwhm_cf_bp_same_slice_cm": 14.9451460663702,
+          "z_fwhm_fista_cm": 11.36350965609953
+        }
+      ]
+    }
+  },
+  "figure_path": "problem3/outputs/fig_causal_deghosting_ablation.png",
+  "elapsed_s": 358.17783520000376
+}

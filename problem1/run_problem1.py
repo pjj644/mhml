@@ -49,6 +49,10 @@ from problem1.direct_wave import (  # noqa: E402
     evaluate_direct_wave_suppression,
     suppress_direct_wave_svd,
 )
+from problem1.deghosting import (  # noqa: E402
+    calibrate_feeder_deghosting,
+    evaluate_p1_deghosting_oos,
+)
 from problem1.pipeline import (  # noqa: E402
     align_mf_dw_gated,
     load_calibration_bundle,
@@ -568,7 +572,10 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
         template_indices=cal_metal["empty_template_indices"],
     )
 
-    # Save reusable bundle BEFORE evaluation so we can also test pipeline roundtrip
+    # Save reusable bundle BEFORE evaluation so we can also test pipeline roundtrip.
+    # Calibrate optional +114 cm causal minimum-phase RF feeder de-ghosting filter STRICTLY on
+    # `metal_cal_al` (10 odd metal plates, zero test/wall/imaging leakage).
+    metal_cal_al = list(zip(metal_cal, cal_metal["aligned_cal_specs"]))
     bundle = {
         "freqs": freqs,
         "band_work": np.array(BAND_WORK, dtype=np.float64),
@@ -592,6 +599,11 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
         "empty_cal_svd_basis": dw_model["empty_cal_svd_basis"],
         "dw_window_bounds_s": dw_model["dw_window_bounds_s"],
     }
+    deghost_cal = calibrate_feeder_deghosting(metal_cal_al, bundle, dw_model)
+    bundle["deghost_dtau_s"] = deghost_cal["dtau_s"]
+    bundle["deghost_alpha"] = deghost_cal["alpha"]
+    bundle["deghost_phase_coh"] = deghost_cal["phase_coh"]
+    bundle["deghost_filters"] = deghost_cal["deghost_filters"]
     bundle_path = save_calibration_bundle(bundle, out_dir / "calibration_bundle.npz")
 
     # Load all test & cross-target records aligned to ref_empty_spec (collecting packet consistency diags)
@@ -605,7 +617,6 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
         pkt_diags.append({"dataset": "metal_cal", **rec})
     for rec in cal_wall.get("cal_packet_diags", []):
         pkt_diags.append({"dataset": "wall_cal", **rec})
-    metal_cal_al = list(zip(metal_cal, cal_metal["aligned_cal_specs"]))
     metal_test_pkts: list[dict[str, Any]] = []
     metal_test_al = _aligned_loader(metal_test, ref_spec, t_dw_ref, freqs, per_row=True, packet_diags_out=metal_test_pkts)
     wall_cal_al = list(zip(wall_cal, cal_wall["aligned_cal_specs"]))
@@ -952,6 +963,20 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
             "wall_all": dw_eval_wall["summary"],
         },
         "hardware_internal_ghost": hardware_ghost_stats,
+        "causal_feeder_deghosting": {
+            "calibration_only_params": _strip_arrays(deghost_cal),
+            "oos_evaluation": evaluate_p1_deghosting_oos(
+                datasets={
+                    "Metal Cal": metal_cal_al,
+                    "Metal Test": metal_test_al,
+                    "Wall Cal (Cross-Target)": wall_cal_al,
+                    "Wall Test (Cross-Target)": wall_test_al,
+                },
+                calibration_bundle=bundle,
+                dw_model=dw_model,
+                deghost_filters=deghost_cal["deghost_filters"],
+            ),
+        },
         "ranging_63ch_speed_of_light_check": sol_63ch,
         "sensitivity_analysis": {
             "fsp_thresh": fsp_sens,

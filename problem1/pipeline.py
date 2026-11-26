@@ -184,6 +184,14 @@ def save_calibration_bundle(bundle: dict[str, Any], path: str | Path) -> Path:
         "taper": np.asarray(bundle["taper"], dtype=np.float64) if "taper" in bundle else np.ones(len(bundle["freqs"]), dtype=np.float64),
         "phi0_rad": np.asarray(bundle["phi0_rad"], dtype=np.float64) if "phi0_rad" in bundle else np.zeros(N_RX_CHANNELS, dtype=np.float64),
     }
+    if "deghost_dtau_s" in bundle:
+        payload["deghost_dtau_s"] = np.asarray(float(bundle["deghost_dtau_s"]), dtype=np.float64)
+    if "deghost_alpha" in bundle:
+        payload["deghost_alpha"] = np.asarray(bundle["deghost_alpha"], dtype=np.complex128)
+    if "deghost_phase_coh" in bundle:
+        payload["deghost_phase_coh"] = np.asarray(bundle["deghost_phase_coh"], dtype=np.float64)
+    if "deghost_filters" in bundle:
+        payload["deghost_filters"] = np.asarray(bundle["deghost_filters"], dtype=np.complex128)
     np.savez_compressed(out_path, **payload)
     return out_path
 
@@ -233,6 +241,14 @@ def load_calibration_bundle(path: str | Path) -> dict[str, Any]:
             bundle["taper"] = data["taper"].astype(np.float64)
         if "phi0_rad" in data:
             bundle["phi0_rad"] = data["phi0_rad"].astype(np.float64)
+        if "deghost_dtau_s" in data:
+            bundle["deghost_dtau_s"] = float(data["deghost_dtau_s"].item())
+        if "deghost_alpha" in data:
+            bundle["deghost_alpha"] = data["deghost_alpha"].astype(np.complex128)
+        if "deghost_phase_coh" in data:
+            bundle["deghost_phase_coh"] = data["deghost_phase_coh"].astype(np.float64)
+        if "deghost_filters" in data:
+            bundle["deghost_filters"] = data["deghost_filters"].astype(np.complex128)
     return bundle
 
 
@@ -245,6 +261,7 @@ def preprocess_group_signals(
     svd_reg: float = 0.05,
     cross_scene_dw_only: bool = False,
     max_sub_delay_after_dw_ns: float | None = None,
+    apply_deghosting: bool = False,
 ) -> dict[str, Any]:
     """End-to-end Problem 1 preprocessing for a `(63, 4000)` folded array.
 
@@ -313,6 +330,14 @@ def preprocess_group_signals(
     else:
         raise ValueError(f"Unknown dw_mode={dw_mode!r}; expected 'svd', 'sub', or 'none'")
 
+    if apply_deghosting:
+        if "deghost_filters" not in bundle:
+            raise KeyError("Bundle does not contain 'deghost_filters' for causal de-ghosting")
+        from .deghosting import apply_causal_deghosting
+
+        spec_clean = apply_causal_deghosting(spec_clean, bundle["deghost_filters"])
+        mf_clean = matched_filter_analytic(spec_clean, freqs=freqs, band=band, upsample=1)
+
     time_clean = irfft_from_pos_freq(spec_clean, n=NP)
     return {
         "spec_clean": spec_clean,
@@ -323,4 +348,5 @@ def preprocess_group_signals(
         "dt_rows_s": dt_rows_s,
         "dw_coeffs": dw_coeffs,
         "dw_mode": mode_key,
+        "deghosting_applied": bool(apply_deghosting),
     }

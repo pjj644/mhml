@@ -81,6 +81,8 @@ EXPECTED_ARTIFACTS: dict[str, list[str]] = {
         "problem3/outputs/metal_3d_multiview.png",
         "problem3/outputs/metal_3d_segmentation.png",
         "problem3/outputs/metal_3d_z_profiles_and_fista.png",
+        "problem3/outputs/deghosting_ablation.json",
+        "problem3/outputs/fig_causal_deghosting_ablation.png",
         "problem3/modeling_report.md",
     ],
 }
@@ -172,11 +174,12 @@ class Verifier:
             + (f"; missing={missing}" if missing else "")
             + (f"; empty={empty}" if empty else ""),
         )
+        n_png = sum(1 for rels in EXPECTED_ARTIFACTS.values() for r in rels if r.endswith(".png"))
         self.record(
             "artifacts",
             "png_headers_valid",
             not bad_png,
-            "all 16 PNGs valid" if not bad_png else f"corrupt PNGs: {bad_png}",
+            f"all {n_png} PNGs valid" if not bad_png else f"corrupt PNGs: {bad_png}",
         )
 
         if not self.skip_mtime and not missing:
@@ -553,6 +556,60 @@ class Verifier:
             f"no_is_wall={no_oracle}, MetalTest RMSE={m_main['rmse_cm']:.3f} cm, "
             f"WallTest RMSE={w_main['rmse_cm']:.3f} cm",
         )
+
+        # [L3-R1-M1] Calibration-only causal minimum-phase +114 cm RF feeder de-ghosting invariants
+        import numpy as np
+        from problem1.pipeline import load_calibration_bundle
+
+        dg_path = REPO_ROOT / "problem3/outputs/deghosting_ablation.json"
+        bundle_dg = load_calibration_bundle(REPO_ROOT / "problem1/outputs/calibration_bundle.npz")
+        dg_ab = json.loads(dg_path.read_text(encoding="utf-8")) if dg_path.is_file() else {}
+        has_dg_keys = all(
+            k in bundle_dg for k in ("deghost_dtau_s", "deghost_alpha", "deghost_phase_coh", "deghost_filters")
+        )
+        if has_dg_keys and dg_ab:
+            alpha_max = float(np.max(np.abs(bundle_dg["deghost_alpha"])))
+            coh_med = float(np.median(bundle_dg["deghost_phase_coh"]))
+            wf = bundle_dg["deghost_filters"]
+            dc_nyq_ok = bool(np.allclose(wf[:, 0], 1.0 + 0.0j) and np.allclose(wf[:, -1], 1.0 + 0.0j))
+            p1_m_drop = float(dg_ab["p1_oos"]["Metal Test"]["ghost_114cm_suppression_db"])
+            p1_w_drop = float(dg_ab["p1_oos"]["Wall Test (Cross-Target)"]["ghost_114cm_suppression_db"])
+            p2_blob_drop = float(
+                dg_ab["p2_wall_2d"]["causal_deghosted"]["blob_rel_A_db"]
+                - dg_ab["p2_wall_2d"]["baseline"]["blob_rel_A_db"]
+            )
+            p2_scr_gain = float(
+                dg_ab["p2_wall_2d"]["causal_deghosted"]["scr_B_db"]
+                - dg_ab["p2_wall_2d"]["baseline"]["scr_B_db"]
+            )
+            p3_blob_drop = float(
+                dg_ab["p3_wall_3d"]["causal_deghosted"]["blob_rel_A_db"]
+                - dg_ab["p3_wall_3d"]["baseline"]["blob_rel_A_db"]
+            )
+            p3_scr_gain = float(
+                dg_ab["p3_wall_3d"]["causal_deghosted"]["cf_scr_b_3d_db"]
+                - dg_ab["p3_wall_3d"]["baseline"]["cf_scr_b_3d_db"]
+            )
+            l3_ok = (
+                alpha_max < 1.0
+                and coh_med > 0.95
+                and dc_nyq_ok
+                and p1_m_drop <= -15.0
+                and p1_w_drop <= -15.0
+                and p2_blob_drop <= -9.0
+                and p2_scr_gain >= 10.0
+                and p3_blob_drop <= -15.0
+                and p3_scr_gain >= 18.0
+            )
+            l3_detail = (
+                f"max|alpha|={alpha_max:.4f}<1, coh_med={coh_med:.4f}, dc_nyq={dc_nyq_ok}, "
+                f"P1_OOS={p1_m_drop:.1f}/{p1_w_drop:.1f} dB, P2_blob={p2_blob_drop:+.1f}/SCR_B={p2_scr_gain:+.1f} dB, "
+                f"P3_blob={p3_blob_drop:+.1f}/SCR_B={p3_scr_gain:+.1f} dB"
+            )
+        else:
+            l3_ok = False
+            l3_detail = f"has_dg_keys={has_dg_keys}, ablation_json={dg_path.is_file()}"
+        self.record("invariants", "L3_causal_deghosting_invariants", l3_ok, l3_detail)
 
     def check_doc_sync(self) -> None:
         p1_sum = json.loads((REPO_ROOT / "problem1/outputs/calibration_summary.json").read_text(encoding="utf-8"))
