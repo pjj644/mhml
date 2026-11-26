@@ -87,6 +87,9 @@ class TestImaging3DEngine(unittest.TestCase):
         est_cm = np.array([grid.x_cm[ix], grid.y_cm[iy], grid.z_cm[iz]])
         err_cm = float(np.linalg.norm(est_cm - target_xyz_m[0] * 100.0))
         self.assertLess(err_cm, 2.0, f"Expected < 2 cm error, got {err_cm:.2f} cm at {est_cm}")
+        # Under 1/(R_tx*R_rx) spreading without range gain, weighted Cauchy-Schwarz CF ~ E[a]^2/E[a^2] ~ 0.85
+        self.assertGreater(float(res_gpu.cf[ix, iy, iz]), 0.82)
+        self.assertLessEqual(float(np.max(res_gpu.cf)), 1.0 + 1e-6)
 
         # 1st-Nyquist ablation degrades peak CF/BP focus significantly
         cfg_1st = BackProjectionConfig(upsample=8, interp="cubic", phase_mode="1st_nyq", cf_eta=0.7, device="cuda")
@@ -206,15 +209,75 @@ class TestMetal3DSynthetic(unittest.TestCase):
         self.assertLess(err_p, 2.0, f"Pillar xy error {err_p:.2f} cm")
         self.assertLess(err_s, 2.0, f"Shovel xyz error {err_s:.2f} cm")
         self.assertGreater(pillar.z_fwhm_cm, shovel.z_fwhm_cm)
+        self.assertGreater(pillar.pillar_continuity_score, shovel.pillar_continuity_score)
+        self.assertGreater(pillar.rcs_amp_proxy, shovel.rcs_amp_proxy)
+        self.assertGreater(pillar.z_psf_symmetry_score, shovel.z_psf_symmetry_score)
         self.assertIsNotNone(analysis.background_wall)
         self.assertLess(abs(analysis.background_wall.y_at_x0_zmid_cm - 205.0), 3.0)
+        self.assertLess(analysis.background_wall.tilt_from_vertical_deg, 1.5)
+        # V3-C3: CFAR cloud z-span must cover the -6 dB core bounding box for both targets
+        for tgt in (pillar, shovel):
+            self.assertLessEqual(tgt.cfar_z_min_cm, tgt.bbox_6db_cm["z_min_cm"] + 1e-6)
+            self.assertGreaterEqual(tgt.cfar_z_max_cm, tgt.bbox_6db_cm["z_max_cm"] - 1e-6)
 
-        # Verify L1 FISTA compresses z-FWHM on localized shovel
+        # Verify L1 FISTA compresses z-FWHM on localized shovel without y-boundary pile-up (V3-C2)
         fista = sparse_fista_refine_roi(
             specs, x_pos, center_xy_cm=(shovel.centroid_x_cm, shovel.centroid_y_cm),
             tau0_sys_s=tau0, roi_half_xy_cm=(4.0, 6.0), step_cm=(2.0, 2.0, 2.0),
         )
+        self.assertIn("y_pad_bounds_cm", fista)
+        self.assertLess(abs(fista["peak_xyz_cm"][1] - shovel.centroid_y_cm), 3.0)
         self.assertLess(fista["z_fwhm_fista_cm"], shovel.z_fwhm_cm)
+
+    def test_v2_c2_swapped_near_pillar_far_shovel_and_equal_point_invariance(self) -> None:
+        """V2-C2 anti-regression: classifier must remain 100% accurate when Pillar is NEAR and Shovel is FAR,
+        and must NOT assign far-range inflation to identical zero-height point targets."""
+        x_pos = np.linspace(0.0, 1.30, 14)
+        tau0 = 3.0e-9
+        grid = make_voxel_grid((0.0, 130.0), (0.0, 250.0), (20.5, 80.5), step_cm=(2.0, 2.0, 2.0))
+        gain = GainConfig(r0_m=0.50, gamma=1.50, beta=0.0, r_cut_m=0.80, r_max_m=2.45, p=6.0)
+        bp_cfg = BackProjectionConfig(upsample=8, interp="cubic", cf_eta=0.8, device="cuda")
+
+        # 1. Swapped scene: 60 cm Pillar NEAR at (96.4, 81.8) cm, 10 cm Shovel FAR at (29.2, 147.0) cm
+        zs_p = np.linspace(0.20, 0.80, 13)
+        zs_s = np.linspace(0.42, 0.52, 3)
+        pts_swap = np.vstack(
+            [
+                [[0.964, 0.818, z] for z in zs_p],
+                [[0.292, 1.470, z] for z in zs_s],
+            ]
+        )
+        amps_swap = np.ones(pts_swap.shape[0], dtype=np.complex128)
+        specs_swap = simulate_scatterer_echoes(pts_swap, amps_swap, x_pos, tau0_sys_s=tau0, atten_mode="point")
+        res_swap = reconstruct_3d(specs_swap, x_pos, grid, tau0_sys_s=tau0, gain_config=gain, bp_config=bp_cfg)
+        an_swap = analyze_metal_targets_3d(res_swap, fg_y_bounds_cm=(20.0, 180.0))
+        self.assertEqual(len(an_swap.targets), 2)
+        by_lbl = {t.semantic_label: t for t in an_swap.targets}
+        p_near = by_lbl["Metal Pillar (金属柱)"]
+        s_far = by_lbl["Metal Shovel (金属铲)"]
+        self.assertLess(abs(p_near.centroid_y_cm - 81.8), 3.5, f"Expected near Pillar at y~82, got {p_near.centroid_y_cm}")
+        self.assertLess(abs(s_far.centroid_y_cm - 147.0), 3.5, f"Expected far Shovel at y~147, got {s_far.centroid_y_cm}")
+        # After V3-H1 removes asymmetric far-grid S_sym bias, a symmetric floating far shovel (without brick support)
+        # has symmetric tails by construction, so separation comes cleanly from the range-invariant RCS proxy (~1.47x, ~+0.13).
+        self.assertGreater(p_near.rcs_amp_proxy, 1.3 * s_far.rcs_amp_proxy)
+        self.assertGreater(p_near.pillar_continuity_score, s_far.pillar_continuity_score + 0.10)
+        # Single-target consistency check: near Pillar alone must still classify as Pillar
+        from problem3.metal_3d import _assign_semantic_labels
+        single_p = _assign_semantic_labels([p_near])[0]
+        self.assertEqual(single_p.semantic_label, "Metal Pillar (金属柱)")
+
+        # 2. Equal point targets at (29.2, 147.0) and (96.4, 81.8): both RCS proxy AND S_sym must be range-invariant (V2-C2 / V3-H1)
+        pts_eq = np.array([[0.292, 1.470, 0.48], [0.964, 81.8 / 100.0, 0.48]], dtype=np.float64)
+        specs_eq = simulate_scatterer_echoes(pts_eq, np.array([1.0, 1.0]), x_pos, tau0_sys_s=tau0, atten_mode="point")
+        res_eq = reconstruct_3d(specs_eq, x_pos, grid, tau0_sys_s=tau0, gain_config=gain, bp_config=bp_cfg)
+        an_eq = analyze_metal_targets_3d(res_eq, fg_y_bounds_cm=(20.0, 180.0))
+        self.assertEqual(len(an_eq.targets), 2)
+        rcs_ratio = max(an_eq.targets[0].rcs_amp_proxy, an_eq.targets[1].rcs_amp_proxy) / max(
+            min(an_eq.targets[0].rcs_amp_proxy, an_eq.targets[1].rcs_amp_proxy), 1e-18
+        )
+        self.assertLess(rcs_ratio, 1.15, f"Expected range-invariant RCS proxy (<1.15x), got {rcs_ratio:.3f}x")
+        sym_diff = abs(an_eq.targets[0].z_psf_symmetry_score - an_eq.targets[1].z_psf_symmetry_score)
+        self.assertLess(sym_diff, 0.03, f"Expected range-invariant S_sym (<0.03), got {sym_diff:.4f}")
 
 
 class TestImagingGroupDiscovery(unittest.TestCase):

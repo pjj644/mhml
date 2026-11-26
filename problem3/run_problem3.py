@@ -51,12 +51,27 @@ def _preprocess_scene_groups(
     bundle: Any,
     preprocess_fn: Any,
     dw_mode: str = "svd",
+    cross_scene_dw_only: bool = False,
+    packet_diags_out: list[dict[str, Any]] | None = None,
 ) -> np.ndarray:
-    """Load and preprocess all groups `(J, 63, NP)` via Problem 1 pipeline."""
+    """Load and preprocess all groups `(J, 63, NP)` via Problem 1 pipeline.
+
+    Uses full-time `SVD K=1` (`cross_scene_dw_only=False`, V3-C4) because empty-field peaks
+    at 121 / 144.5 / 162.4 / 178.5 / 233.6 cm correlate 0.925–0.998 across Empty, Wall, and
+    Metal scenes as array-attached hardware/RF-feeder direct-wave reverberations.
+    """
     processed = []
     for grp in groups:
-        raw_63, _ = load_group_aligned_cycles(grp.row_files, q_mode="auto")
-        res = preprocess_fn(raw_63, bundle, dw_mode=dw_mode)
+        raw_63, diag = load_group_aligned_cycles(grp.row_files, q_mode="auto")
+        if packet_diags_out is not None:
+            packet_diags_out.append(
+                {
+                    "name": grp.timestamp,
+                    "packet_rel_diff": float(diag["packet_rel_diff"]),
+                    "n_packets": int(diag["n_packets"]),
+                }
+            )
+        res = preprocess_fn(raw_63, bundle, dw_mode=dw_mode, cross_scene_dw_only=cross_scene_dw_only)
         if isinstance(res, dict):
             sig = res.get("spec_clean", res.get("clean_spec", res.get("clean_time")))
             if sig is None:
@@ -76,6 +91,16 @@ def _extract_bundle_fields(bundle: Any) -> tuple[float, np.ndarray | None]:
     return tau0, w_ch
 
 
+def _summarize_packet_diags(diags: list[dict[str, Any]]) -> dict[str, Any]:
+    normal = [d["packet_rel_diff"] for d in diags if d["packet_rel_diff"] <= 0.10]
+    return {
+        "n_checked": len(diags),
+        "anomalous_groups": [d for d in diags if d["packet_rel_diff"] > 0.10],
+        "normal_min_pct": float(min(normal) * 100.0) if normal else 0.0,
+        "normal_max_pct": float(max(normal) * 100.0) if normal else 0.0,
+    }
+
+
 def run_wall_3d_pipeline(
     bundle: Any,
     preprocess_fn: Any,
@@ -87,15 +112,16 @@ def run_wall_3d_pipeline(
     groups = list_imaging_groups(get_imaging_dir("墙体"))
     x_pos_m = get_imaging_positions_m(len(groups), "wall")
     tau0_sys_s, ch_weights = _extract_bundle_fields(bundle)
-    data = _preprocess_scene_groups(groups, bundle, preprocess_fn)
+    wall_pkt_diags: list[dict[str, Any]] = []
+    data = _preprocess_scene_groups(groups, bundle, preprocess_fn, packet_diags_out=wall_pkt_diags)
 
     grid = make_voxel_grid(
         x_bounds_cm=(-20.0, 140.0),
         y_bounds_cm=(0.0, 250.0),
-        z_bounds_cm=(20.0, 80.0),
+        z_bounds_cm=(20.5, 80.5),
         step_cm=step_cm,
     )
-    bp_cfg = BackProjectionConfig(upsample=8, interp="cubic", phase_mode="2nd_nyq", cf_eta=0.7)
+    bp_cfg = BackProjectionConfig(upsample=8, interp="cubic", phase_mode="2nd_nyq", cf_eta=0.75)
     res_3d = reconstruct_3d(
         data,
         x_pos_m,
@@ -117,7 +143,7 @@ def run_wall_3d_pipeline(
         gain_config=gain_wall,
         bp_config=bp_cfg,
     )
-    bp_1st = BackProjectionConfig(upsample=8, interp="cubic", phase_mode="1st_nyq", cf_eta=0.7)
+    bp_1st = BackProjectionConfig(upsample=8, interp="cubic", phase_mode="1st_nyq", cf_eta=0.75)
     res_3d_1st = reconstruct_3d(
         data,
         x_pos_m,
@@ -152,6 +178,7 @@ def run_wall_3d_pipeline(
         "shadow_metrics": analysis.shadow_metrics,
         "comparison_3d_vs_2d": analysis.comparison_3d_vs_2d,
         "ablation_nyquist": analysis.ablation_nyquist,
+        "packet_consistency": _summarize_packet_diags(wall_pkt_diags),
     }
     with open(output_dir / "wall_3d_metrics.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)
@@ -168,16 +195,17 @@ def run_metal_3d_pipeline(
     groups = list_imaging_groups(get_imaging_dir("金属柱和金属铲"))
     x_pos_m = get_imaging_positions_m(len(groups), "metal")
     tau0_sys_s, ch_weights = _extract_bundle_fields(bundle)
-    data = _preprocess_scene_groups(groups, bundle, preprocess_fn)
+    metal_pkt_diags: list[dict[str, Any]] = []
+    data = _preprocess_scene_groups(groups, bundle, preprocess_fn, packet_diags_out=metal_pkt_diags)
 
     grid = make_voxel_grid(
         x_bounds_cm=(0.0, 130.0),
         y_bounds_cm=(0.0, 250.0),
-        z_bounds_cm=(20.0, 80.0),
+        z_bounds_cm=(20.5, 80.5),
         step_cm=step_cm,
     )
-    # Moderate range compensation + stronger 3D-CF suppresses PEC sidelobes while keeping back wall visible
-    gain_metal = GainConfig(r0_m=0.50, gamma=1.15, beta=0.40, r_cut_m=0.80, r_max_m=2.45, p=6.0)
+    # Free-space geometric spreading compensation + soft rolloff (beta=0 since no front wall exists, V2-H3)
+    gain_metal = GainConfig(r0_m=0.50, gamma=1.50, beta=0.0, r_cut_m=0.80, r_max_m=2.45, p=6.0)
     bp_cfg = BackProjectionConfig(upsample=8, interp="cubic", phase_mode="2nd_nyq", cf_eta=0.8)
     res_3d = reconstruct_3d(
         data,
@@ -190,6 +218,7 @@ def run_metal_3d_pipeline(
     )
 
     analysis = analyze_metal_targets_3d(res_3d)
+    freq_taper = np.asarray(bundle["taper"], dtype=np.float64) if "taper" in bundle else None
     for t in analysis.targets:
         f_res = sparse_fista_refine_roi(
             data,
@@ -197,8 +226,9 @@ def run_metal_3d_pipeline(
             center_xy_cm=(t.centroid_x_cm, t.centroid_y_cm),
             tau0_sys_s=tau0_sys_s,
             channel_weights=ch_weights,
+            freq_taper=freq_taper,
             roi_half_xy_cm=(6.0, 8.0),
-            z_bounds_cm=(20.0, 80.0),
+            z_bounds_cm=(20.5, 80.5),
             step_cm=(2.0, 2.0, 2.0),
         )
         analysis.fista_comparisons[t.semantic_label] = f_res
@@ -208,13 +238,27 @@ def run_metal_3d_pipeline(
     df_targets = pd.DataFrame([t.to_dict() for t in analysis.targets])
     df_targets.to_csv(output_dir / "metal_targets_3d.csv", index=False, encoding="utf-8-sig")
 
-    fista_summary = {
-        k: {
+    from problem3.metal_3d import _compute_z_extent_fwhm
+
+    fista_summary: dict[str, Any] = {}
+    for k, v in analysis.fista_comparisons.items():
+        t_match = next((t for t in analysis.targets if t.semantic_label == k), None)
+        cf_slice_fwhm = 0.0
+        if t_match is not None:
+            xm_s = np.abs(grid.x_cm - t_match.centroid_x_cm) <= 6.0
+            ym_s = np.abs(grid.y_cm - t_match.centroid_y_cm) <= 2.01
+            if np.any(xm_s) and np.any(ym_s):
+                z_cf_s = np.max(res_3d.v_cf[np.ix_(xm_s, ym_s, np.arange(grid.z_cm.size))], axis=(0, 1))
+                cf_slice_fwhm = float(_compute_z_extent_fwhm(grid.z_cm, z_cf_s, frac=0.50))
+        fista_summary[k] = {
             "z_fwhm_fista_cm": float(v["z_fwhm_fista_cm"]),
+            "z_fwhm_peak_slice_cm": float(v.get("z_fwhm_peak_slice_cm", v["z_fwhm_fista_cm"])),
+            "z_fwhm_cf_bp_same_slice_cm": cf_slice_fwhm,
             "peak_xyz_cm": list(v["peak_xyz_cm"]),
+            "y_pad_bounds_cm": list(v.get("y_pad_bounds_cm", [])),
+            "z_pad_bounds_cm": list(v.get("z_pad_bounds_cm", [20.5, 80.5])),
+            "out_of_grid_energy_absorbed_frac": float(v.get("out_of_grid_energy_absorbed_frac", 0.0)),
         }
-        for k, v in analysis.fista_comparisons.items()
-    }
     summary = {
         "n_groups": len(groups),
         "n_traces": res_3d.n_traces,
@@ -227,6 +271,7 @@ def run_metal_3d_pipeline(
         "background_wall": analysis.background_wall.to_dict() if analysis.background_wall else None,
         "occlusion_metrics": analysis.occlusion_metrics,
         "fista_summary": fista_summary,
+        "packet_consistency": _summarize_packet_diags(metal_pkt_diags),
     }
     with open(output_dir / "metal_3d_metrics.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, indent=2, ensure_ascii=False)

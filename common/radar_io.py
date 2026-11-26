@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import struct
+import warnings
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -146,6 +147,8 @@ def _compute_period_metrics(segments: np.ndarray) -> tuple[float, float]:
 def load_group_aligned_cycles(
     row_files: Sequence[str | Path],
     q_mode: str = "auto",
+    reject_outlier_packets: bool = False,
+    outlier_rel_thresh: float = 0.20,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Load 8 row `.dat` files, intersect `sync_packet_cnt`, fold periods, and drop Tx channel.
 
@@ -235,19 +238,45 @@ def load_group_aligned_cycles(
         per_pkt_folded = np.roll(segs_q3.mean(axis=2), 2000, axis=-1)
         period_rel_diff = q3_rel_diff
 
-    if len(common_sync_cnts) > 1:
+    n_pkts = len(common_sync_cnts)
+    per_pkt_rel_devs: list[float] = [0.0] * n_pkts
+    outlier_packet_indices: list[int] = []
+    if n_pkts > 1:
         pkt_mean = per_pkt_folded.mean(axis=1, keepdims=True)
         packet_rel_diff = float(
             np.linalg.norm(per_pkt_folded - pkt_mean) / (np.linalg.norm(pkt_mean) + 1e-18)
         )
+        pkt_ref = np.median(per_pkt_folded, axis=1, keepdims=True)
+        ref_norm = float(np.linalg.norm(pkt_ref)) + 1e-18
+        per_pkt_rel_devs = [
+            float(np.linalg.norm(per_pkt_folded[:, p : p + 1, :] - pkt_ref) / ref_norm)
+            for p in range(n_pkts)
+        ]
+        outlier_packet_indices = [
+            p for p, dev in enumerate(per_pkt_rel_devs) if dev > outlier_rel_thresh
+        ]
+        if packet_rel_diff > 0.15:
+            warnings.warn(
+                f"High inter-packet discrepancy ({packet_rel_diff * 100:.2f}%) detected for "
+                f"{Path(row_files[0]).parent.name}; outlier_packets={outlier_packet_indices}",
+                RuntimeWarning,
+                stacklevel=2,
+            )
     else:
         packet_rel_diff = 0.0
 
-    folded_63 = per_pkt_folded.mean(axis=1)  # (63, 4000)
+    if reject_outlier_packets and n_pkts >= 3 and outlier_packet_indices:
+        keep_idx = [p for p in range(n_pkts) if p not in outlier_packet_indices]
+        if keep_idx:
+            folded_63 = per_pkt_folded[:, keep_idx, :].mean(axis=1)
+        else:
+            folded_63 = per_pkt_folded.mean(axis=1)
+    else:
+        folded_63 = per_pkt_folded.mean(axis=1)  # (63, 4000)
 
     diagnostics: dict[str, Any] = {
         "common_sync_cnts": common_sync_cnts,
-        "n_packets": len(common_sync_cnts),
+        "n_packets": n_pkts,
         "q_used": q_used,
         "period_rel_diff": period_rel_diff,
         "q4_rel_diff": q4_rel_diff,
@@ -255,6 +284,8 @@ def load_group_aligned_cycles(
         "q4_std_rel": q4_std_rel,
         "q3_std_rel": q3_std_rel,
         "packet_rel_diff": packet_rel_diff,
+        "per_pkt_rel_devs": per_pkt_rel_devs,
+        "outlier_packet_indices": outlier_packet_indices,
         "per_row_sync_cnts": [cnts.tolist() for cnts in per_row_cnts],
     }
     return folded_63, diagnostics

@@ -7,7 +7,7 @@ from pathlib import Path
 
 # Hardcoded fallback path to the repository and data directory on Windows host
 _HARDCODED_REPO_ROOT = Path(
-    r"C:\Users\28399\Desktop\MhMl\2027年电子科大美赛模拟赛竞赛题目\竞赛题目\A 题：单发多收下的雷达信号处理及成像问题"
+    r"C:\Users\28399\Desktop\MhMl\A 题：单发多收下的雷达信号处理及成像问题"
 )
 
 # Physical and radar waveform constants

@@ -1,0 +1,24 @@
+[project]
+name = "simo-2nd-nyquist-radar-imaging"
+version = "1.0.0"
+description = "2027 UESTC MCM Mock Problem A: SIMO 2nd-Nyquist Radar Calibration, 2D & 3D Imaging"
+requires-python = ">=3.10"
+# Note: `scipy` is intentionally NOT used anywhere in this repository.
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.0",
+    "matplotlib>=3.8",
+    "torch>=2.2",
+]
+
+[tool.project_harness]
+pipeline_order = ["problem1", "problem2", "problem3"]
+test_modules = [
+    "tests/test_common.py",
+    "problem1/test_problem1.py",
+    "problem2/test_problem2.py",
+    "problem3/test_problem3.py",
+]
+verify_cmd_fast = "python scripts/verify_project.py --mode fast"
+verify_cmd_test = "python scripts/verify_project.py --mode test"
+verify_cmd_full = "python scripts/verify_project.py --mode full"

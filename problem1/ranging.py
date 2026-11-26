@@ -279,7 +279,8 @@ def evaluate_ranging_suite(
     sample_curves: dict[str, dict[str, Any]] = {}
 
     for split_name, records in datasets.items():
-        is_wall = ("wall" in split_name.lower()) or ("墙" in split_name)
+        # Universal target-blind First Significant Peak criterion (eliminates target-class oracle)
+        use_fsp = True
         err_dict: dict[str, list[float]] = {m: [] for m in model_names}
 
         for grp, al_spec in records:
@@ -292,34 +293,34 @@ def evaluate_ranging_suite(
                 e_uncal = al_spec - calibration_bundle["ref_empty_spec"]
             mf_uncal = matched_filter_analytic(e_uncal, freqs=freqs, band=band, upsample=upsample)
 
-            # Calibrated + SVD DW suppression
+            # Calibrated + SVD K=1 DW suppression (zero late-time clutter injection)
             y_cal = al_spec * W
             e_svd, _, _ = suppress_direct_wave_svd(
-                y_cal, svd_basis, dw_bounds, k_svd=2, freqs=freqs, band=band
+                y_cal, svd_basis, dw_bounds, k_svd=1, freqs=freqs, band=band
             )
             mf_svd = matched_filter_analytic(e_svd, freqs=freqs, band=band, upsample=upsample)
 
             res_u1 = single_channel_ranging(
-                mf_uncal, rho_m, tau0_sys_s, ref_ch_id, d_grid_m, upsample=upsample, first_significant_peak=is_wall
+                mf_uncal, rho_m, tau0_sys_s, ref_ch_id, d_grid_m, upsample=upsample, first_significant_peak=use_fsp
             )
             res_s1 = single_channel_ranging(
-                mf_svd, rho_m, tau0_sys_s, ref_ch_id, d_grid_m, upsample=upsample, first_significant_peak=is_wall
+                mf_svd, rho_m, tau0_sys_s, ref_ch_id, d_grid_m, upsample=upsample, first_significant_peak=use_fsp
             )
             res_1st = coherent_mirror_focusing(
                 mf_svd, rho_m, tau0_sys_s, omega, d_grid_m, upsample=upsample,
-                first_significant_peak=is_wall, coherent=True, second_nyquist=False,
+                first_significant_peak=use_fsp, coherent=True, second_nyquist=False,
             )
             res_inc = coherent_mirror_focusing(
                 mf_svd, rho_m, tau0_sys_s, omega, d_grid_m, upsample=upsample,
-                first_significant_peak=is_wall, coherent=False, second_nyquist=True,
+                first_significant_peak=use_fsp, coherent=False, second_nyquist=True,
             )
             res_wls = wls_toa_ranging(
                 mf_svd, rho_m, tau0_sys_s, omega, d_min_m=d_min_m, d_max_m=d_max_m,
-                upsample=upsample, first_significant_peak=is_wall,
+                upsample=upsample, first_significant_peak=use_fsp,
             )
             res_main = coherent_mirror_focusing(
                 mf_svd, rho_m, tau0_sys_s, omega, d_grid_m, upsample=upsample,
-                first_significant_peak=is_wall, coherent=True, second_nyquist=True,
+                first_significant_peak=use_fsp, coherent=True, second_nyquist=True,
             )
 
             preds = {

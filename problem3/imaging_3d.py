@@ -234,12 +234,12 @@ class GainConfig:
 
 @dataclass(frozen=True)
 class BackProjectionConfig:
-    """Configuration for 3D 2nd-Nyquist coherent back-projection and CF weighting."""
+    """Configuration for 3D 2nd-Nyquist coherent back-projection and weighted Cauchy-Schwarz CF."""
 
     upsample: int = 8
     interp: str = "cubic"  # "cubic" or "linear"
     phase_mode: str = "2nd_nyq"  # "2nd_nyq" or "1st_nyq" (ablation)
-    cf_eta: float = 0.7
+    cf_eta: float = 0.75
     theta_taper_deg: float = 50.0
     theta_max_deg: float = 65.0
     beam_cos_power: float = 0.5
@@ -477,10 +477,11 @@ def reconstruct_3d(
     vox_np = grid.voxels_xyz_m()  # (N_vox, 3) float64
     n_vox = vox_np.shape[0]
 
-    # Allocate accumulators on device
-    sum_real = torch.zeros(n_vox, dtype=torch.float32, device=device)
-    sum_imag = torch.zeros(n_vox, dtype=torch.float32, device=device)
-    sum_abs2 = torch.zeros(n_vox, dtype=torch.float32, device=device)
+    # Allocate accumulators on device (float64 eliminates catastrophic cancellation & keeps exact GPU/CPU parity)
+    sum_real = torch.zeros(n_vox, dtype=torch.float64, device=device)
+    sum_imag = torch.zeros(n_vox, dtype=torch.float64, device=device)
+    sum_w = torch.zeros(n_vox, dtype=torch.float64, device=device)
+    sum_w_abs2 = torch.zeros(n_vox, dtype=torch.float64, device=device)
     active_cnt = torch.zeros(n_vox, dtype=torch.float32, device=device)
 
     vox_t = torch.from_numpy(vox_np).to(device=device, dtype=torch.float64)
@@ -542,29 +543,39 @@ def reconstruct_3d(
                     cos_power=bp_config.beam_cos_power,
                 )
                 g_val = gain_config.evaluate_torch((0.5 * r_tot).to(torch.float32))
-                weight = w_ang * w_c * g_val  # (Tc, Vc) float32
+                w_ap = w_ang * w_c  # aperture + channel weight (excluding range gain g_val)
+                z_sig = mf_val * g_val  # range-compensated analytic sample
+                u = z_sig * w_ap  # weighted coherent contribution
 
-                u = mf_val * weight  # (Tc, Vc) complex64
-                sum_real[v0:v1] += u.real.sum(dim=0)
-                sum_imag[v0:v1] += u.imag.sum(dim=0)
-                sum_abs2[v0:v1] += (u.real * u.real + u.imag * u.imag).sum(dim=0)
+                w_ap_64 = w_ap.to(torch.float64)
+                z_abs2_64 = (z_sig.real * z_sig.real + z_sig.imag * z_sig.imag).to(torch.float64)
+                sum_real[v0:v1] += u.real.to(torch.float64).sum(dim=0)
+                sum_imag[v0:v1] += u.imag.to(torch.float64).sum(dim=0)
+                sum_w[v0:v1] += w_ap_64.sum(dim=0)
+                sum_w_abs2[v0:v1] += (w_ap_64 * z_abs2_64).sum(dim=0)
                 active_cnt[v0:v1] += (w_ang > 1e-6).to(torch.float32).sum(dim=0)
 
     if device.type == "cuda":
         torch.cuda.synchronize()
 
-    v_bp_np = (sum_real.cpu().numpy() + 1j * sum_imag.cpu().numpy()).astype(np.complex64)
-    v_bp_abs = np.abs(v_bp_np).astype(np.float32)
-    sum_abs2_np = sum_abs2.cpu().numpy().astype(np.float32)
+    coh_sum_np = sum_real.cpu().numpy() + 1j * sum_imag.cpu().numpy()
+    sum_w_np = sum_w.cpu().numpy()
+    sum_w_abs2_np = sum_w_abs2.cpu().numpy()
     active_np = active_cnt.cpu().numpy().astype(np.float32)
 
+    # Aperture-weight normalization removes finite-cone y-growth and vertical z-edge tilt bias
+    valid_vox = (active_np >= 3.0) & (sum_w_np > 1e-12)
+    v_bp_np = np.where(valid_vox, coh_sum_np / np.maximum(sum_w_np, 1e-12), 0.0 + 0.0j).astype(np.complex64)
+    v_bp_abs = np.abs(v_bp_np).astype(np.float32)
+
+    # Exact weighted Cauchy-Schwarz Coherence Factor: |sum(w*z)|^2 / (sum(w) * sum(w*|z|^2)) in [0, 1]
     min_active = max(1.0, float(bp_config.min_active_frac) * float(m_traces))
-    denom = np.maximum(active_np, 1.0) * sum_abs2_np + 1e-18
-    cf_raw = (v_bp_abs.astype(np.float64) ** 2) / denom.astype(np.float64)
+    denom = np.maximum(sum_w_np, 1e-18) * sum_w_abs2_np + 1e-30
+    cf_raw = np.where(valid_vox, (np.abs(coh_sum_np) ** 2) / denom, 0.0)
     cf_np = np.clip(cf_raw, 0.0, 1.0).astype(np.float32)
-    # Suppress degenerate boundary voxels with insufficient aperture coverage
+    # Suppress degenerate boundary voxels with insufficient aperture coverage (applied ONCE to V_CF,
+    # keeping CF strictly as the pure weighted Cauchy-Schwarz coherence factor matching the report formula)
     coverage_mask = np.clip(active_np / min_active, 0.0, 1.0).astype(np.float32)
-    cf_np *= coverage_mask
     v_cf_np = ((cf_np ** bp_config.cf_eta) * v_bp_abs * coverage_mask).astype(np.float32)
 
     shape = grid.shape

@@ -39,6 +39,7 @@ from common import (  # noqa: E402
 )
 from problem1.calibration import (  # noqa: E402
     calibrate_channels,
+    evaluate_calibration_oos,
     evaluate_empty_field_reference,
     export_calibration_table_csv,
     make_stratified_split,
@@ -54,7 +55,7 @@ from problem1.pipeline import (  # noqa: E402
     preprocess_group_signals,
     save_calibration_bundle,
 )
-from problem1.ranging import evaluate_ranging_suite  # noqa: E402
+from problem1.ranging import detect_first_significant_peak, evaluate_ranging_suite  # noqa: E402
 
 
 def _configure_matplotlib() -> None:
@@ -70,10 +71,13 @@ def _aligned_loader(
     t_dw_ref_s: np.ndarray,
     freqs: np.ndarray,
     per_row: bool = True,
+    packet_diags_out: list[dict[str, Any]] | None = None,
 ) -> list[tuple[dict[str, Any], np.ndarray]]:
     out: list[tuple[dict[str, Any], np.ndarray]] = []
     for grp in groups:
-        sig, _ = load_group_aligned_cycles(grp["row_files"], q_mode="auto")
+        sig, diag = load_group_aligned_cycles(grp["row_files"], q_mode="auto")
+        if packet_diags_out is not None:
+            packet_diags_out.append({"name": grp["name"], "packet_rel_diff": diag["packet_rel_diff"], "n_packets": diag["n_packets"]})
         al_spec, _ = align_mf_dw_gated(
             rfft_pos_freq(sig), ref_empty_spec, t_dw_ref_s, freqs=freqs, per_row=per_row
         )
@@ -138,13 +142,16 @@ def _plot_empty_alignment(empty_info: dict[str, Any], out_path: Path) -> None:
 
 def _plot_calibration_heatmaps_and_channels(
     cal_res: dict[str, Any],
+    oos_metal: dict[str, Any],
     sample_group: tuple[dict[str, Any], np.ndarray],
     out_path: Path,
 ) -> None:
     table = get_channel_table()
     freqs = cal_res["freqs"]
-    mask = band_mask(freqs, cal_res["band_work"])
-    f_ghz = freqs[mask] / 1e9
+    work_band = tuple(float(x) for x in cal_res["band_work"])
+    taper_hz = float(cal_res.get("taper_hz", 50.0e6))
+    work_mask = band_mask(freqs, work_band)
+    f_ghz = freqs[work_mask] / 1e9
 
     # Build 8x16 staggered grid maps (NaN for unpopulated grid cells & Tx)
     def to_grid(vals: np.ndarray) -> np.ndarray:
@@ -153,29 +160,33 @@ def _plot_calibration_heatmaps_and_channels(
             grid[ch.row_idx, ch.grid_col - 1] = vals[ch.ch_id]
         return grid
 
-    fig = plt.figure(figsize=(15.5, 9.2))
-    gs = fig.add_gridspec(2, 3, height_ratios=[1.0, 1.05], hspace=0.34, wspace=0.28)
+    fig = plt.figure(figsize=(17.2, 9.6), constrained_layout=True)
+    outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.12], hspace=0.14)
+    gs_top = outer[0].subgridspec(1, 4, wspace=0.28)
+    gs_bot = outer[1].subgridspec(1, 3, wspace=0.24)
 
-    # Top row: 3 heatmaps across 8x16 staggered array
+    # Top row: 4 heatmaps across 8x16 staggered array (including dominant constant phase offset phi0_i)
     panels = [
-        (to_grid(cal_res["delta_tau_s"] * 1e12), "通道时延差 $\\Delta\\tau_i$ 分布 (ps)", "coolwarm", (-130, 130)),
-        (to_grid(cal_res["gain_mean"]), "带内平均幅度增益比 $\\bar{G}_i$", "viridis", (0.35, 1.25)),
-        (to_grid(cal_res["phase_resid_rms_rad"]), "非线性剩余相位 RMS $\\psi_{i,\\mathrm{rms}}$ (rad)", "magma", (0.0, 0.22)),
+        (to_grid(cal_res["delta_tau_s"] * 1e12), "时延差 $\\Delta\\tau_i$ (ps)", "coolwarm", (-280, 280)),
+        (to_grid(cal_res["gain_mean"]), "带内增益比 $\\bar{G}_i$", "viridis", (0.35, 1.25)),
+        (to_grid(cal_res["phi0_rad"]), "主导常相位偏置 $\\phi_{0,i}$ (rad)", "twilight_shifted", (-np.pi, np.pi)),
+        (to_grid(cal_res["phase_resid_rms_rad"]), "非线性剩余相位 $\\psi_{i,\\mathrm{rms}}$ (rad)", "magma", (0.0, 0.24)),
     ]
     for col, (grid, title, cmap, (vmin, vmax)) in enumerate(panels):
-        ax = fig.add_subplot(gs[0, col])
+        ax = fig.add_subplot(gs_top[0, col])
         cmap_obj = plt.get_cmap(cmap).copy()
         cmap_obj.set_bad(color="#eeeeee")
         im = ax.imshow(grid, cmap=cmap_obj, vmin=vmin, vmax=vmax, aspect="auto")
-        ax.plot(7, 3, marker="*", color="red", markersize=11, label="Tx (4,4)")
-        ax.set_title(title)
-        ax.set_xlabel("交错网格列号 (1~16)")
-        ax.set_ylabel("阵列行号 (1~8)")
-        ax.set_xticks(range(0, 16, 2), [str(i + 1) for i in range(0, 16, 2)])
-        ax.set_yticks(range(8), [str(i + 1) for i in range(8)])
-        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+        ax.plot(7, 3, marker="*", color="red", markersize=10, label="Tx (4,4)")
+        ax.set_title(title, fontsize=10.5)
+        ax.set_xlabel("交错网格列 (1~16)", fontsize=9.0)
+        if col == 0:
+            ax.set_ylabel("阵列行号 (1~8)", fontsize=9.0)
+        ax.set_xticks(range(0, 16, 3), [str(i + 1) for i in range(0, 16, 3)], fontsize=8.5)
+        ax.set_yticks(range(8), [str(i + 1) for i in range(8)], fontsize=8.5)
+        fig.colorbar(im, ax=ax, fraction=0.055, pad=0.03)
 
-    # Bottom row: Representative abnormal channels vs reference (before vs after calibration)
+    # Bottom row: TRUE out-of-sample (Metal Test) responses across full working band [0.35, 1.65] GHz
     rep_specs = [
         ("Row4 k=3 (参考)", channel_id_from_rk(4, 3), "#222222"),
         ("Row4 k=7 (低增益)", channel_id_from_rk(4, 7), "#e41a1c"),
@@ -183,34 +194,52 @@ def _plot_calibration_heatmaps_and_channels(
         ("Row8 k=6 (弱响应)", channel_id_from_rk(8, 6), "#4daf4a"),
         ("Row8 k=7 (极弱通道)", channel_id_from_rk(8, 7), "#984ea3"),
     ]
-    H_hat = cal_res["H_hat"]
+    H_raw = oos_metal["H_oos_raw"]
+    H_after = oos_metal["H_oos_cal"]
     W = cal_res["wiener_filters"]
-    H_after = H_hat * W
 
-    ax_amp = fig.add_subplot(gs[1, 0])
-    ax_ph = fig.add_subplot(gs[1, 1])
-    ax_wf = fig.add_subplot(gs[1, 2])
+    ax_amp = fig.add_subplot(gs_bot[0, 0])
+    ax_ph = fig.add_subplot(gs_bot[0, 1])
+    ax_wf = fig.add_subplot(gs_bot[0, 2])
+
+    # Shade exact 50 MHz raised-cosine transition bands [0.35, 0.40] & [1.60, 1.65] GHz (V3-O1)
+    for ax_b in (ax_amp, ax_ph):
+        ax_b.axvspan(
+            work_band[0] / 1e9,
+            (work_band[0] + taper_hz) / 1e9,
+            color="#e0e0e0",
+            alpha=0.55,
+            label="升余弦过渡带 (50 MHz)",
+        )
+        ax_b.axvspan(
+            (work_band[1] - taper_hz) / 1e9,
+            work_band[1] / 1e9,
+            color="#e0e0e0",
+            alpha=0.55,
+        )
 
     for label, cid, col in rep_specs:
-        ax_amp.plot(f_ghz, np.abs(H_hat[cid, mask]), ls="--", lw=1.3, color=col, alpha=0.65, label=f"{label} 校准前")
-        ax_amp.plot(f_ghz, np.abs(H_after[cid, mask]), ls="-", lw=1.8, color=col, label=f"{label} 校准后" if cid != rep_specs[0][1] else None)
+        ax_amp.plot(f_ghz, np.abs(H_raw[cid, work_mask]), ls="--", lw=1.3, color=col, alpha=0.65, label=f"{label} 校准前")
+        ax_amp.plot(f_ghz, np.abs(H_after[cid, work_mask]), ls="-", lw=1.8, color=col, label=f"{label} 校准后" if cid != rep_specs[0][1] else None)
 
-        ph_before = np.unwrap(np.angle(H_hat[cid, mask]))
-        ph_after = np.angle(H_after[cid, mask])
+        ph_before = np.unwrap(np.angle(H_raw[cid, work_mask]))
+        ph_after = np.unwrap(np.angle(H_after[cid, work_mask]))
         ax_ph.plot(f_ghz, ph_before, ls="--", lw=1.3, color=col, alpha=0.65)
         ax_ph.plot(f_ghz, ph_after, ls="-", lw=1.8, color=col, label=label)
 
-    ax_amp.set_title("代表性通道带内幅频响应 (虚线=校准前, 实线=校准后)")
+    ax_amp.set_title("检验集实测带内幅频响应 (虚线=校准前, 实线=校准后)")
     ax_amp.set_xlabel("数字频率 $f_D$ (GHz)")
-    ax_amp.set_ylabel("相对幅度增益 $|H|$")
+    ax_amp.set_ylabel("相对幅度增益 $|H_{\\mathrm{OOS}}|$")
+    ax_amp.set_xlim(work_band[0] / 1e9, work_band[1] / 1e9)
     ax_amp.grid(True, alpha=0.3)
-    ax_amp.legend(fontsize=6.8, ncol=2)
+    ax_amp.legend(fontsize=6.4, ncol=2)
 
-    ax_ph.set_title("代表性通道带内相频响应 (虚线=校准前, 实线=校准后)")
+    ax_ph.set_title("检验集实测带内相频响应 (含主导常相偏 $\\phi_{0,i}$ 归零)")
     ax_ph.set_xlabel("数字频率 $f_D$ (GHz)")
-    ax_ph.set_ylabel("相位 (rad)")
+    ax_ph.set_ylabel("实测相对相位 (rad)")
+    ax_ph.set_xlim(work_band[0] / 1e9, work_band[1] / 1e9)
     ax_ph.grid(True, alpha=0.3)
-    ax_ph.legend(fontsize=7.5)
+    ax_ph.legend(fontsize=7.2)
 
     # Panel 6: Time-domain normalized MF waveforms aligned to theoretical tau_i(d_m)
     grp, al_spec = sample_group
@@ -333,17 +362,21 @@ def _plot_direct_wave_suppression(
         y_cal = al_spec * W
         e_sub = y_cal - template_cal
         e_svd1, _, _ = suppress_direct_wave_svd(y_cal, svd_basis, bounds, k_svd=1, freqs=freqs, band=band)
-        e_svd2, _, _ = suppress_direct_wave_svd(y_cal, svd_basis, bounds, k_svd=2, freqs=freqs, band=band)
+        e_svd2_reg, _, _ = suppress_direct_wave_svd(
+            y_cal, svd_basis, bounds, k_svd=2, freqs=freqs, band=band, reg_higher_modes=0.05
+        )
+        e_svd2_unreg, _, _ = suppress_direct_wave_svd(
+            y_cal, svd_basis, bounds, k_svd=2, freqs=freqs, band=band, reg_higher_modes=0.0
+        )
 
         for lbl, spec_x, col, ls in [
             ("校准后原始信号", y_cal, "#7f7f7f", "-"),
             ("方案 A: 直接空场相减", e_sub, "#ff7f00", "--"),
-            ("方案 B: 早时 SVD (K=1)", e_svd1, "#377eb8", "-."),
-            ("方案 B: 早时 SVD (K=2)", e_svd2, "#e41a1c", "-"),
+            ("方案 B: 早时 SVD (K=1, 主方案)", e_svd1, "#1f78b4", "-"),
+            ("方案 B: 正则 SVD (K=2)", e_svd2_reg, "#33a02c", "-."),
+            ("对照: 无正则 SVD (K=2, 过拟合)", e_svd2_unreg, "#e41a1c", ":"),
         ]:
             mf = matched_filter_analytic(spec_x[ref_ch : ref_ch + 1], freqs=freqs, band=band, upsample=4)[0]
-            db = 20.0 * np.log10(np.maximum(np.abs(mf[win_plot]), 1e5) / np.max(np.abs(mf[win_plot]) + 1e-12))
-            # Normalize to Raw DW peak so suppression dB is directly readable!
             if lbl == "校准后原始信号":
                 ref_pk = np.max(np.abs(mf[win_plot]))
             db = 20.0 * np.log10(np.maximum(np.abs(mf[win_plot]), 1e5) / ref_pk)
@@ -358,11 +391,16 @@ def _plot_direct_wave_suppression(
         ax.set_ylabel("相对原始直波峰值幅度 (dB)")
         ax.set_ylim(-55, 3)
         ax.grid(True, alpha=0.3)
-        ax.legend(fontsize=7.3, loc="lower right")
+        ax.legend(fontsize=6.8, loc="lower right")
 
-    # Panel C: Quantitative DWSR & TCR comparison bars
-    methods = ["Method A (Template Sub)", "Method B (SVD K=1)", "Method B (SVD K=2)"]
-    short_names = ["方案A\n(模板相减)", "方案B\n(SVD K=1)", "方案B\n(SVD K=2)"]
+    # Panel C: Quantitative DWSR & TCR comparison bars + out-of-window late noise annotation
+    methods = [
+        "Method A (Template Sub)",
+        "Method B (SVD K=1, Main)",
+        "Method B (SVD K=2, Reg)",
+        "Method B (SVD K=2, Unreg)",
+    ]
+    short_names = ["方案A\n模板相减", "方案B(主)\nSVD K=1", "方案B\n正则K=2", "对照\n无正则K=2"]
     x = np.arange(len(methods))
     w = 0.20
     m_dwsr = [dw_eval_metal["summary"][m]["dwsr_db_mean"] for m in methods]
@@ -376,13 +414,13 @@ def _plot_direct_wave_suppression(
     axes[2].bar(x + 1.5 * w, w_tcr, width=w, label="墙体 TCR (dB)", color="#e7298a")
     for xi, vals in enumerate(zip(m_dwsr, w_dwsr, m_tcr, w_tcr)):
         for off, val in zip([-1.5 * w, -0.5 * w, 0.5 * w, 1.5 * w], vals):
-            axes[2].text(xi + off, val + 0.6, f"{val:.1f}", ha="center", va="bottom", fontsize=7)
+            axes[2].text(xi + off, val + 0.6, f"{val:.1f}", ha="center", va="bottom", fontsize=6.6)
     axes[2].set_title("直射波抑制比 (DWSR) 与信杂比 (TCR) 对比")
-    axes[2].set_xticks(x, short_names)
+    axes[2].set_xticks(x, short_names, fontsize=8.2)
     axes[2].set_ylabel("分贝 (dB)")
-    axes[2].set_ylim(0, 44)
+    axes[2].set_ylim(0, 46)
     axes[2].grid(True, axis="y", alpha=0.3)
-    axes[2].legend(fontsize=7.5)
+    axes[2].legend(fontsize=7.2)
 
     fig.tight_layout()
     fig.savefig(out_path)
@@ -540,9 +578,11 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
         "D_spec": cal_metal["D_spec"],
         "H_hat": cal_metal["H_hat"],
         "wiener_filters": cal_metal["wiener_filters"],
+        "taper": cal_metal["taper"],
         "channel_weights": cal_metal["channel_weights"],
         "delta_tau_s": cal_metal["delta_tau_s"],
         "gain_mean": cal_metal["gain_mean"],
+        "phi0_rad": cal_metal["phi0_rad"],
         "phase_resid_rms_rad": cal_metal["phase_resid_rms_rad"],
         "empty_cal_template_spec": dw_model["empty_cal_template_spec"],
         "empty_cal_svd_basis": dw_model["empty_cal_svd_basis"],
@@ -550,13 +590,66 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
     }
     bundle_path = save_calibration_bundle(bundle, out_dir / "calibration_bundle.npz")
 
-    # Load all test & cross-target records aligned to ref_empty_spec
+    # Load all test & cross-target records aligned to ref_empty_spec (collecting packet consistency diags)
     ref_spec = cal_metal["ref_empty_spec"]
     t_dw_ref = cal_metal["t_dw_ref_s"]
+    pkt_diags: list[dict[str, Any]] = [
+        {"dataset": "empty", "name": m["name"], "packet_rel_diff": float(m["packet_rel_diff"]), "n_packets": int(m["n_packets"])}
+        for m in empty_meta
+    ]
+    for rec in cal_metal.get("cal_packet_diags", []):
+        pkt_diags.append({"dataset": "metal_cal", **rec})
+    for rec in cal_wall.get("cal_packet_diags", []):
+        pkt_diags.append({"dataset": "wall_cal", **rec})
     metal_cal_al = list(zip(metal_cal, cal_metal["aligned_cal_specs"]))
-    metal_test_al = _aligned_loader(metal_test, ref_spec, t_dw_ref, freqs, per_row=True)
+    metal_test_pkts: list[dict[str, Any]] = []
+    metal_test_al = _aligned_loader(metal_test, ref_spec, t_dw_ref, freqs, per_row=True, packet_diags_out=metal_test_pkts)
     wall_cal_al = list(zip(wall_cal, cal_wall["aligned_cal_specs"]))
-    wall_test_al = _aligned_loader(wall_test, ref_spec, t_dw_ref, freqs, per_row=True)
+    wall_test_pkts: list[dict[str, Any]] = []
+    wall_test_al = _aligned_loader(wall_test, ref_spec, t_dw_ref, freqs, per_row=True, packet_diags_out=wall_test_pkts)
+    for rec in metal_test_pkts:
+        pkt_diags.append({"dataset": "metal_test", **rec})
+    for rec in wall_test_pkts:
+        pkt_diags.append({"dataset": "wall_test", **rec})
+
+    # Quantify far static room clutter carried by empty_cal_svd_basis[:, :, 0] (motivates V2-C4 cross-scene gate)
+    u0_pow = np.mean(np.abs(dw_model["empty_cal_svd_basis"][:, :, 0]) ** 2, axis=0)
+    t_ax_ns = np.arange(NP, dtype=np.float64) * (TS * 1e9)
+    dw_zone = (t_ax_ns >= 98.5) & (t_ax_ns <= 103.5)
+    far_zone = (t_ax_ns >= 103.5) & (t_ax_ns <= 120.0)
+    dw_tot_e = float(np.sum(u0_pow[dw_zone])) + 1e-30
+    far_tot_e = float(np.sum(u0_pow[far_zone]))
+    far_rel_db = float(10.0 * np.log10(max(far_tot_e, 1e-30) / dw_tot_e))
+    # Locate top separated far static room clutter peaks (d >= 85 cm)
+    far_pk_zone = (t_ax_ns >= 105.5) & (t_ax_ns <= 120.0)
+    far_t_sub = t_ax_ns[far_pk_zone]
+    far_p_sub = u0_pow[far_pk_zone]
+    dw_pk_p = float(np.max(u0_pow[dw_zone])) + 1e-30
+    locs_f = np.where((far_p_sub[1:-1] >= far_p_sub[:-2]) & (far_p_sub[1:-1] > far_p_sub[2:]))[0] + 1
+    locs_sorted = sorted(locs_f.tolist(), key=lambda i: float(far_p_sub[i]), reverse=True)
+    far_peaks: list[dict[str, float]] = []
+    for idx_f in locs_sorted:
+        t_val = float(far_t_sub[idx_f])
+        if all(abs(t_val - fp["t_ns"]) >= 1.5 for fp in far_peaks):
+            d_cm = 0.5 * (t_val - cal_metal["tau0_sys_s"] * 1e9) * 1e-9 * C_LIGHT * 100.0
+            far_peaks.append({
+                "t_ns": round(t_val, 2),
+                "d_cm": round(float(d_cm), 1),
+                "rel_to_dw_peak_db": round(float(10.0 * np.log10(max(float(far_p_sub[idx_f]), 1e-30) / dw_pk_p)), 2),
+            })
+        if len(far_peaks) >= 3:
+            break
+    empty_svd_far_clutter = {
+        "far_window_ns": [103.5, 120.0],
+        "far_energy_rel_to_dw_db": far_rel_db,
+        "top_far_static_peaks": far_peaks,
+        "physical_origin": "array_attached_dw_hardware_feeder_reverberation",
+        "cross_scene_truncation_ablation_delay_ns": 5.0,
+    }
+
+    # TRUE out-of-sample calibration evaluation on held-out Metal Test & Wall Test
+    oos_metal = evaluate_calibration_oos(metal_test_al, cal_metal)
+    oos_wall = evaluate_calibration_oos(wall_test_al, cal_metal)
 
     dw_eval_metal = evaluate_direct_wave_suppression(
         metal_test_al, cal_metal["wiener_filters"], dw_model, cal_metal["tau0_sys_s"], cal_metal["ref_ch_id"], freqs=freqs
@@ -584,6 +677,180 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
     )
     pd.DataFrame(ranging_res["summary"]).to_csv(out_dir / "ranging_summary.csv", index=False, encoding="utf-8-sig")
     pd.DataFrame(ranging_res["details"]).to_csv(out_dir / "ranging_details.csv", index=False, encoding="utf-8-sig")
+
+    # Quantify hardware internal reflections across ALL 20 metal plates vs 20 walls (V3-C4):
+    # Level 1 (+29 cm / ~1.92 ns) AND Level 2 (+114 cm / ~7.60 ns RF coaxial feeder cable secondary echo).
+    # Uses a wide diagnostic grid [0.32, 2.80] m purely for ghost measurement (ranging stays strictly [0.32, 1.60] m).
+    from problem1.ranging import coherent_mirror_focusing as _cmf_ghost
+
+    _, _, rho_m_ghost = get_tx_rx_positions_m(0.0)
+    d_grid_wide_m = np.arange(0.32, 2.805, 0.002, dtype=np.float64)
+    metal_ghost_d, metal_ghost_a, wall_ghost_d, wall_ghost_a = [], [], [], []
+    metal_114_d, metal_114_a, wall_114_d, wall_114_a = [], [], [], []
+    for ds_kind, recs in (
+        ("metal", metal_cal_al + metal_test_al),
+        ("wall", wall_cal_al + wall_test_al),
+    ):
+        for _, al_sp in recs:
+            e_sp, _, _ = suppress_direct_wave_svd(
+                al_sp * cal_metal["wiener_filters"],
+                dw_model["empty_cal_svd_basis"],
+                dw_model["dw_window_bounds_s"],
+                k_svd=1,
+                freqs=freqs,
+                band=BAND_WORK,
+            )
+            mf_g = matched_filter_analytic(e_sp, freqs=freqs, band=BAND_WORK, upsample=4)
+            foc_g = _cmf_ghost(
+                mf_g,
+                rho_m_ghost,
+                cal_metal["tau0_sys_s"],
+                cal_metal["channel_weights"],
+                d_grid_wide_m,
+                upsample=4,
+                first_significant_peak=True,
+            )
+            curve_g = foc_g["curve"]
+            d0_cm = float(foc_g["d_hat_m"] * 100.0)
+            pk0 = float(np.max(curve_g[np.abs(d_grid_wide_m * 100.0 - d0_cm) <= 4.0])) + 1e-30
+            m29 = (d_grid_wide_m * 100.0 >= d0_cm + 24.0) & (d_grid_wide_m * 100.0 <= d0_cm + 35.0)
+            if np.any(m29):
+                i29 = int(np.argmax(curve_g[m29]))
+                dd29 = float(d_grid_wide_m[m29][i29] * 100.0 - d0_cm)
+                aa29 = float(curve_g[m29][i29] / pk0)
+                if ds_kind == "metal":
+                    metal_ghost_d.append(dd29)
+                    metal_ghost_a.append(aa29)
+                else:
+                    wall_ghost_d.append(dd29)
+                    wall_ghost_a.append(aa29)
+            m114 = (d_grid_wide_m * 100.0 >= d0_cm + 106.0) & (d_grid_wide_m * 100.0 <= d0_cm + 122.0)
+            if np.any(m114):
+                i114 = int(np.argmax(curve_g[m114]))
+                dd114 = float(d_grid_wide_m[m114][i114] * 100.0 - d0_cm)
+                aa114 = float(curve_g[m114][i114] / pk0)
+                if ds_kind == "metal":
+                    metal_114_d.append(dd114)
+                    metal_114_a.append(aa114)
+                else:
+                    wall_114_d.append(dd114)
+                    wall_114_a.append(aa114)
+
+    hardware_ghost_stats = {
+        "metal_count": len(metal_ghost_d),
+        "metal_delta_d_mean_cm": float(np.mean(metal_ghost_d)) if metal_ghost_d else 0.0,
+        "metal_delta_d_std_cm": float(np.std(metal_ghost_d)) if metal_ghost_d else 0.0,
+        "metal_rel_amp_mean_pct": float(np.mean(metal_ghost_a) * 100.0) if metal_ghost_a else 0.0,
+        "wall_count": len(wall_ghost_d),
+        "wall_delta_d_mean_cm": float(np.mean(wall_ghost_d)) if wall_ghost_d else 0.0,
+        "wall_delta_d_std_cm": float(np.std(wall_ghost_d)) if wall_ghost_d else 0.0,
+        "wall_rel_amp_mean_pct": float(np.mean(wall_ghost_a) * 100.0) if wall_ghost_a else 0.0,
+        "feeder_114cm_metal_count": len(metal_114_d),
+        "feeder_114cm_metal_delta_d_mean_cm": float(np.mean(metal_114_d)) if metal_114_d else 0.0,
+        "feeder_114cm_metal_delta_d_std_cm": float(np.std(metal_114_d)) if metal_114_d else 0.0,
+        "feeder_114cm_metal_rel_amp_mean_pct": float(np.mean(metal_114_a) * 100.0) if metal_114_a else 0.0,
+        "feeder_114cm_wall_count": len(wall_114_d),
+        "feeder_114cm_wall_delta_d_mean_cm": float(np.mean(wall_114_d)) if wall_114_d else 0.0,
+        "feeder_114cm_wall_delta_d_std_cm": float(np.std(wall_114_d)) if wall_114_d else 0.0,
+        "feeder_114cm_wall_rel_amp_mean_pct": float(np.mean(wall_114_a) * 100.0) if wall_114_a else 0.0,
+    }
+
+    # 63-channel speed-of-light & slope linearity check (V2-O1)
+    df_det_all = pd.DataFrame(ranging_res["details"])
+    main_det = df_det_all[df_det_all["model"] == "63-ch Coherent 2nd-Nyq (Main)"]
+    sol_63ch: dict[str, dict[str, float]] = {}
+    for sp_key, sp_filter in [
+        ("metal_cal", ["Metal Cal"]),
+        ("metal_test", ["Metal Test"]),
+        ("metal_all", ["Metal Cal", "Metal Test"]),
+    ]:
+        sub_s = main_det[main_det["split"].isin(sp_filter)]
+        dt_arr = sub_s["distance_true_cm"].to_numpy(dtype=np.float64)
+        dp_arr = sub_s["distance_pred_cm"].to_numpy(dtype=np.float64)
+        slp, icp = np.polyfit(dt_arr, dp_arr, 1)
+        ss_r = float(np.sum((dp_arr - (slp * dt_arr + icp)) ** 2))
+        ss_t = float(np.sum((dp_arr - np.mean(dp_arr)) ** 2)) + 1e-30
+        sol_63ch[sp_key] = {
+            "slope": float(slp),
+            "intercept_cm": float(icp),
+            "r2": float(1.0 - ss_r / ss_t),
+            "implied_c_mps": float(C_LIGHT / slp),
+            "c_rel_err_pct": float((1.0 / slp - 1.0) * 100.0),
+        }
+
+    # Hyperparameter sensitivity checks: fsp_thresh and Wiener (reg_floor, reg_rel) (V2-O2)
+    fsp_sens: list[dict[str, float]] = []
+    for thr in (0.30, 0.35, 0.40, 0.45, 0.50):
+        m_errs, w_errs = [], []
+        for k_c, c_obj in ranging_res["sample_curves"].items():
+            d_sel, _, _ = detect_first_significant_peak(
+                c_obj["J_coh"], c_obj["d_grid_cm"] / 100.0, first_significant_peak=True, fsp_thresh=thr
+            )
+            err_cm = d_sel * 100.0 - float(c_obj["true_cm"])
+            if k_c.startswith("Metal Test::"):
+                m_errs.append(err_cm)
+            elif k_c.startswith("Wall Test (Cross-Target)::"):
+                w_errs.append(err_cm)
+        fsp_sens.append(
+            {
+                "fsp_thresh": float(thr),
+                "metal_test_rmse_cm": float(np.sqrt(np.mean(np.square(m_errs)))),
+                "wall_test_rmse_cm": float(np.sqrt(np.mean(np.square(w_errs)))),
+            }
+        )
+
+    wiener_sens: list[dict[str, float]] = []
+    for rf, rr in ((0.01, 0.015), (0.02, 0.03), (0.04, 0.06)):
+        if rf == 0.02 and rr == 0.03:
+            oos_tmp = oos_metal
+            m_rmse_tmp = float(
+                pd.DataFrame(ranging_res["summary"])
+                .query("split == 'Metal Test' and model == '63-ch Coherent 2nd-Nyq (Main)'")["rmse_cm"]
+                .iloc[0]
+            )
+            w_rmse_tmp = float(
+                pd.DataFrame(ranging_res["summary"])
+                .query("split == 'Wall Test (Cross-Target)' and model == '63-ch Coherent 2nd-Nyq (Main)'")["rmse_cm"]
+                .iloc[0]
+            )
+        else:
+            cal_tmp = calibrate_channels(
+                cal_groups=metal_cal,
+                empty_records=empty_records,
+                ref_empty_info=empty_info,
+                per_row_align=True,
+                reg_floor=rf,
+                reg_rel=rr,
+                cal_aligned_specs=cal_metal["aligned_cal_specs"],
+            )
+            oos_tmp = evaluate_calibration_oos(metal_test_al, cal_tmp)
+            dw_tmp = build_direct_wave_model(
+                aligned_empty_specs=empty_info["al_per_row_specs"],
+                wiener_filters=cal_tmp["wiener_filters"],
+                t_dw_ref_s=cal_tmp["t_dw_ref_s"],
+                tau0_sys_s=cal_tmp["tau0_sys_s"],
+                freqs=freqs,
+                band=BAND_WORK,
+                template_indices=cal_tmp["empty_template_indices"],
+            )
+            rng_tmp = evaluate_ranging_suite(
+                datasets={"Metal Test": metal_test_al, "Wall Test (Cross-Target)": wall_test_al},
+                calibration_bundle={**cal_tmp, **dw_tmp},
+                dw_model=dw_tmp,
+            )
+            df_tmp = pd.DataFrame(rng_tmp["summary"])
+            m_rmse_tmp = float(df_tmp.query("split == 'Metal Test' and model == '63-ch Coherent 2nd-Nyq (Main)'")["rmse_cm"].iloc[0])
+            w_rmse_tmp = float(df_tmp.query("split == 'Wall Test (Cross-Target)' and model == '63-ch Coherent 2nd-Nyq (Main)'")["rmse_cm"].iloc[0])
+        wiener_sens.append(
+            {
+                "reg_floor": float(rf),
+                "reg_rel": float(rr),
+                "metal_oos_cf": float(oos_tmp["coherence_factor_after"]),
+                "metal_oos_phase_rms_rad": float(oos_tmp["total_phase_rms_after_rad"]),
+                "metal_test_rmse_cm": m_rmse_tmp,
+                "wall_test_rmse_cm": w_rmse_tmp,
+            }
+        )
 
     # Also check within-target Wall Cal -> Wall Test as auxiliary comparison
     dw_model_wall = build_direct_wave_model(
@@ -613,13 +880,18 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
 
     # 6. Export figures
     _plot_empty_alignment(empty_info, out_dir / "fig1_1_empty_alignment_ablation.png")
-    _plot_calibration_heatmaps_and_channels(cal_metal, metal_test_al[0], out_dir / "fig1_2_calibration_heatmaps_and_channels.png")
+    _plot_calibration_heatmaps_and_channels(
+        cal_metal, oos_metal, metal_test_al[0], out_dir / "fig1_2_calibration_heatmaps_and_channels.png"
+    )
     _plot_tau0_and_wiener(cal_metal, out_dir / "fig1_3_tau0_regression_and_wiener.png")
     _plot_direct_wave_suppression(
         wall_cal_al[0], wall_test_al[-1], cal_metal, dw_model, dw_eval_metal, dw_eval_wall,
         out_dir / "fig1_4_direct_wave_suppression.png",
     )
     _plot_ranging_results(ranging_res, out_dir / "fig1_5_ranging_focusing_and_errors.png")
+
+    def _strip_arrays(d: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in d.items() if not isinstance(v, np.ndarray)}
 
     # 7. Save JSON summary
     summary_json = {
@@ -655,7 +927,12 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
             "tau0_slope_c_mps": float(cal_metal["tau0_slope_c_mps"]),
             "tau0_c_rel_err_pct": float((cal_metal["tau0_slope_c_mps"] - C_LIGHT) / C_LIGHT * 100.0),
             "tau0_fit_r2": float(cal_metal["tau0_fit_r2"]),
-            "metrics": cal_metal["metrics"],
+            "phi0_stats": cal_metal["phi0_stats"],
+            "wiener_max_abs": float(np.max(np.abs(cal_metal["wiener_filters"]))),
+            "taper_hz": float(cal_metal.get("taper_hz", 50.0e6)),
+            "metrics_in_sample": cal_metal["metrics_in_sample"],
+            "metrics_oos_metal_test": _strip_arrays(oos_metal),
+            "metrics_oos_wall_test": _strip_arrays(oos_wall),
             "cross_target_consistency": {
                 "wall_tau0_sys_ns": float(cal_wall["tau0_sys_s"] * 1e9),
                 "gain_correlation_metal_vs_wall": gain_corr_mw,
@@ -663,10 +940,24 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
             },
         },
         "direct_wave_suppression": {
+            "primary_method": "Method B (SVD K=1, Main)",
             "dw_window_bounds_ref_ns": [float(x * 1e9) for x in dw_model["dw_window_bounds_s"][cal_metal["ref_ch_id"]]],
             "dw_window_max_hi_ns": float(np.max(dw_model["dw_window_bounds_s"][:, 1]) * 1e9),
+            "empty_svd_far_clutter": empty_svd_far_clutter,
             "metal_test": dw_eval_metal["summary"],
             "wall_all": dw_eval_wall["summary"],
+        },
+        "hardware_internal_ghost": hardware_ghost_stats,
+        "ranging_63ch_speed_of_light_check": sol_63ch,
+        "sensitivity_analysis": {
+            "fsp_thresh": fsp_sens,
+            "wiener_regularization": wiener_sens,
+        },
+        "packet_consistency_sample": {
+            "n_checked": len(pkt_diags),
+            "anomalous_groups": [d for d in pkt_diags if d["packet_rel_diff"] > 0.10],
+            "normal_min_pct": float(min(d["packet_rel_diff"] for d in pkt_diags if d["packet_rel_diff"] <= 0.10) * 100.0),
+            "normal_max_pct": float(max(d["packet_rel_diff"] for d in pkt_diags if d["packet_rel_diff"] <= 0.10) * 100.0),
         },
         "ranging_summary": ranging_res["summary"],
         "ranging_wall_within_target": ranging_wall_within["summary"],
@@ -680,10 +971,16 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
           f"per-row 2nd-Nyq={empty_info['mean_nonref_per_row_db']:.2f} dB)")
     print(f"tau0_sys = {cal_metal['tau0_sys_s']*1e9:.4f} +/- {cal_metal['tau0_sys_std_s']*1e9:.4f} ns "
           f"(c_fit={cal_metal['tau0_slope_c_mps']:.0f} m/s, err={(cal_metal['tau0_slope_c_mps']-C_LIGHT)/C_LIGHT*100:+.3f}%)")
-    print("Calibration metrics:", cal_metal["metrics"])
+    print("Calibration OOS metrics (Metal Test):", _strip_arrays(oos_metal))
+    print("Calibration OOS metrics (Wall Test):", _strip_arrays(oos_wall))
+    print("Hardware internal ghost (+29 cm):", hardware_ghost_stats)
     print("\n--- Direct-Wave Suppression (Wall All) ---")
     for k, v in dw_eval_wall["summary"].items():
-        print(f"  {k:24s}: DWSR={v['dwsr_db_mean']:5.2f} dB, EarlyResid={v['early_resid_pct_mean']:5.2f}%, TCR={v['tcr_db_mean']:+5.2f} dB")
+        print(
+            f"  {k:26s}: DWSR={v['dwsr_db_mean']:5.2f} dB, EarlyResid={v['early_resid_pct_mean']:5.2f}%, "
+            f"TCR={v['tcr_db_mean']:+5.2f} dB, SL_vs_Sub={v['sidelobe_vs_sub_db_mean']:+5.2f} dB, "
+            f"LateNoise={v['late_noise_vs_sub_db_mean']:+5.2f} dB"
+        )
     print("\n--- Ranging Summary ---")
     df_sum = pd.DataFrame(ranging_res["summary"])
     print(df_sum.to_string(index=False))

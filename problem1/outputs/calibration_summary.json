@@ -10,8 +10,6 @@
     "global_1st_nyq_env_mean_nonref_all_db": -3.1975825995153233,
     "per_row_2nd_nyq_mean_nonref_all_db": -21.483811443346916,
     "template_indices": [
-      2,
-      3,
       4,
       5,
       6,
@@ -78,69 +76,173 @@
     ],
     "tau0_init_s": 9.994323948715112e-08,
     "tau0_init_ns": 99.94323948715112,
-    "tau0_sys_s": 9.991573948715113e-08,
-    "tau0_sys_ns": 99.91573948715113,
-    "tau0_sys_std_s": 2.2922696176499594e-11,
-    "tau0_sys_std_ns": 0.022922696176499596,
-    "tau0_sys_m": 29.953985133740698,
-    "tau0_rel_to_dw_ns": -0.08426051284887566,
-    "tau0_slope_c_mps": 306959325.61210155,
-    "tau0_c_rel_err_pct": 2.3906097104355957,
-    "tau0_fit_r2": 0.9860017239539213,
-    "metrics": {
-      "gain_std_before": 0.21665017608753268,
-      "gain_std_after": 0.16669328116089707,
-      "phase_resid_rms_mean_before_rad": 0.1306188882726726,
-      "phase_resid_rms_mean_after_rad": 3.6292879983515204e-17,
-      "coherence_factor_before": 0.33313088233676214,
-      "coherence_factor_after": 0.9845051054586031,
-      "inter_ch_phase_std_before_rad": 1.7347694604248762,
-      "inter_ch_phase_std_after_rad": 0.17253863125589824
+    "tau0_sys_s": 9.991583948715113e-08,
+    "tau0_sys_ns": 99.91583948715113,
+    "tau0_sys_std_s": 2.2782449385439256e-11,
+    "tau0_sys_std_ns": 0.022782449385439257,
+    "tau0_sys_m": 29.954015112986497,
+    "tau0_rel_to_dw_ns": -0.08416051284888348,
+    "tau0_slope_c_mps": 307901329.69736433,
+    "tau0_c_rel_err_pct": 2.704828450809236,
+    "tau0_fit_r2": 0.987324969061583,
+    "phi0_stats": {
+      "rms_rad": 1.6535003013711278,
+      "median_abs_rad": 1.3012982961684334,
+      "mean_abs_rad": 1.4144400866600129,
+      "max_abs_rad": 2.989782623703862,
+      "per_row_mean_abs_rad": {
+        "row_1": 2.486161452348833,
+        "row_2": 0.930576099909773,
+        "row_3": 1.3137616563480499,
+        "row_4": 0.939015387463356,
+        "row_5": 1.2594469533319357,
+        "row_6": 1.0926542860368054,
+        "row_7": 2.367800316569194,
+        "row_8": 0.8072483664729873
+      }
+    },
+    "wiener_max_abs": 3.2275216021012847,
+    "taper_hz": 50000000.0,
+    "metrics_in_sample": {
+      "gain_std_before": 0.21269390165596816,
+      "gain_std_after": 0.03440855697603512,
+      "phase_resid_rms_mean_before_rad": 0.13334350760658822,
+      "phase_resid_rms_mean_after_tautological_rad": 3.6838445719430934e-17,
+      "coherence_factor_before": 0.3328158142887583,
+      "coherence_factor_after": 0.9845113288817423,
+      "inter_ch_phase_std_before_rad": 1.734774570694178,
+      "inter_ch_phase_std_after_rad": 0.17253488292078908
+    },
+    "metrics_oos_metal_test": {
+      "flat_band": [
+        450000000.0,
+        1550000000.0
+      ],
+      "gain_std_before": 0.23358305035901772,
+      "gain_std_after": 0.11257576888727729,
+      "total_phase_rms_before_rad": 1.3706228687945072,
+      "total_phase_rms_after_rad": 0.1127123196785226,
+      "nonlinear_phase_rms_before_rad": 0.09889644822184486,
+      "nonlinear_phase_rms_after_rad": 0.06524406960001597,
+      "delta_tau_rms_before_ps": 105.41880268687545,
+      "delta_tau_rms_after_ps": 41.10407062466321,
+      "coherence_factor_before": 0.32449301673992154,
+      "coherence_factor_after": 0.9767244047402024,
+      "inter_ch_phase_std_before_rad": 1.7422643475271322,
+      "inter_ch_phase_std_after_rad": 0.21285547793525642
+    },
+    "metrics_oos_wall_test": {
+      "flat_band": [
+        450000000.0,
+        1550000000.0
+      ],
+      "gain_std_before": 0.2251313232900418,
+      "gain_std_after": 0.16116678102299936,
+      "total_phase_rms_before_rad": 1.5039440339389412,
+      "total_phase_rms_after_rad": 0.355807782968786,
+      "nonlinear_phase_rms_before_rad": 0.05976051180732937,
+      "nonlinear_phase_rms_after_rad": 0.06257899147752811,
+      "delta_tau_rms_before_ps": 104.90115585483693,
+      "delta_tau_rms_after_ps": 73.97835626114048,
+      "coherence_factor_before": 0.3456853261066386,
+      "coherence_factor_after": 0.9240997313746387,
+      "inter_ch_phase_std_before_rad": 1.6117303266649838,
+      "inter_ch_phase_std_after_rad": 0.4172659845547507
     },
     "cross_target_consistency": {
-      "wall_tau0_sys_ns": 100.03143024312318,
-      "gain_correlation_metal_vs_wall": 0.8893175611964355,
-      "median_phase_diff_rad": 0.2662859585785833
+      "wall_tau0_sys_ns": 100.03141774312319,
+      "gain_correlation_metal_vs_wall": 0.8895916801178256,
+      "median_phase_diff_rad": 0.2594976284638853
     }
   },
   "direct_wave_suppression": {
+    "primary_method": "Method B (SVD K=1, Main)",
     "dw_window_bounds_ref_ns": [
       98.9,
       100.95000000000002
     ],
     "dw_window_max_hi_ns": 102.48750000000001,
+    "empty_svd_far_clutter": {
+      "far_window_ns": [
+        103.5,
+        120.0
+      ],
+      "far_energy_rel_to_dw_db": -7.820982438899982,
+      "top_far_static_peaks": [
+        {
+          "t_ns": 108.0,
+          "d_cm": 121.2,
+          "rel_to_dw_peak_db": -12.45
+        },
+        {
+          "t_ns": 110.75,
+          "d_cm": 162.4,
+          "rel_to_dw_peak_db": -17.91
+        },
+        {
+          "t_ns": 115.5,
+          "d_cm": 233.6,
+          "rel_to_dw_peak_db": -21.63
+        }
+      ],
+      "physical_origin": "array_attached_dw_hardware_feeder_reverberation",
+      "cross_scene_truncation_ablation_delay_ns": 5.0
+    },
     "metal_test": {
       "Raw (Calibrated)": {
         "dwsr_db_mean": 0.0,
         "dwsr_db_min": 0.0,
         "early_resid_pct_mean": 100.0,
-        "tcr_db_mean": -10.167981169157118,
-        "target_preserv_pct_mean": 99.75273509454888,
-        "tcr_gain_vs_sub_db": -33.98408193302278
+        "tcr_db_mean": -10.167981169157096,
+        "target_preserv_pct_mean": 99.59130616527324,
+        "sidelobe_vs_sub_db_mean": 14.184009526147722,
+        "late_noise_vs_sub_db_mean": 0.2763337714196076,
+        "max_c1_c0_ratio": 0.0,
+        "tcr_gain_vs_sub_db": -34.13060443510222
       },
       "Method A (Template Sub)": {
-        "dwsr_db_mean": 26.121177500887505,
-        "dwsr_db_min": 22.5460035100392,
-        "early_resid_pct_mean": 5.052185199371436,
-        "tcr_db_mean": 23.816100763865663,
+        "dwsr_db_mean": 26.56365461492673,
+        "dwsr_db_min": 22.89157123100813,
+        "early_resid_pct_mean": 4.8102572328141475,
+        "tcr_db_mean": 23.962623265945123,
         "target_preserv_pct_mean": 100.0,
+        "sidelobe_vs_sub_db_mean": 0.0,
+        "late_noise_vs_sub_db_mean": 0.0,
+        "max_c1_c0_ratio": 0.0,
         "tcr_gain_vs_sub_db": 0.0
       },
-      "Method B (SVD K=1)": {
-        "dwsr_db_mean": 35.38302036294728,
-        "dwsr_db_min": 27.370915453003974,
-        "early_resid_pct_mean": 1.8689250651443203,
-        "tcr_db_mean": 28.274108380606133,
-        "target_preserv_pct_mean": 100.08986367530854,
-        "tcr_gain_vs_sub_db": 4.4580076167404705
+      "Method B (SVD K=1, Main)": {
+        "dwsr_db_mean": 35.53320270656947,
+        "dwsr_db_min": 27.43576094826973,
+        "early_resid_pct_mean": 1.8418738977928697,
+        "tcr_db_mean": 29.34920451722463,
+        "target_preserv_pct_mean": 100.063903578832,
+        "sidelobe_vs_sub_db_mean": -0.21894203653401473,
+        "late_noise_vs_sub_db_mean": 0.004060126298417269,
+        "max_c1_c0_ratio": 0.0,
+        "tcr_gain_vs_sub_db": 5.386581251279509
       },
-      "Method B (SVD K=2)": {
-        "dwsr_db_mean": 37.9992037447431,
-        "dwsr_db_min": 29.712146455723598,
-        "early_resid_pct_mean": 1.388797949019704,
-        "tcr_db_mean": 31.86130422118858,
-        "target_preserv_pct_mean": 100.75078334697525,
-        "tcr_gain_vs_sub_db": 8.045203457322916
+      "Method B (SVD K=2, Reg)": {
+        "dwsr_db_mean": 35.6449474772332,
+        "dwsr_db_min": 27.624947424166535,
+        "early_resid_pct_mean": 1.815015068473207,
+        "tcr_db_mean": 29.375012669468155,
+        "target_preserv_pct_mean": 100.06805432051667,
+        "sidelobe_vs_sub_db_mean": -0.2279751902080358,
+        "late_noise_vs_sub_db_mean": 0.004923252546446439,
+        "max_c1_c0_ratio": 1.2050666614171277,
+        "tcr_gain_vs_sub_db": 5.412389403523033
+      },
+      "Method B (SVD K=2, Unreg)": {
+        "dwsr_db_mean": 39.32841510195975,
+        "dwsr_db_min": 31.428199228170914,
+        "early_resid_pct_mean": 1.1896167870667527,
+        "tcr_db_mean": 32.846550150675576,
+        "target_preserv_pct_mean": 101.04522725770106,
+        "sidelobe_vs_sub_db_mean": 0.8959624243762263,
+        "late_noise_vs_sub_db_mean": 2.1335253714791573,
+        "max_c1_c0_ratio": 22.111034045566996,
+        "tcr_gain_vs_sub_db": 8.883926884730453
       }
     },
     "wall_all": {
@@ -148,278 +250,410 @@
         "dwsr_db_mean": 0.0,
         "dwsr_db_min": 0.0,
         "early_resid_pct_mean": 100.0,
-        "tcr_db_mean": -16.19530891323343,
-        "target_preserv_pct_mean": 132.8818066255961,
-        "tcr_gain_vs_sub_db": -29.527472839686993
+        "tcr_db_mean": -16.19530891323342,
+        "target_preserv_pct_mean": 132.34277720446204,
+        "sidelobe_vs_sub_db_mean": 22.073485576930526,
+        "late_noise_vs_sub_db_mean": 2.7825796536157656,
+        "max_c1_c0_ratio": 0.0,
+        "tcr_gain_vs_sub_db": -29.088458873353456
       },
       "Method A (Template Sub)": {
-        "dwsr_db_mean": 27.532748446098736,
-        "dwsr_db_min": 26.094335877308758,
-        "early_resid_pct_mean": 4.236353708706258,
-        "tcr_db_mean": 13.332163926453564,
+        "dwsr_db_mean": 27.79342350888121,
+        "dwsr_db_min": 26.338513358783725,
+        "early_resid_pct_mean": 4.111180407520933,
+        "tcr_db_mean": 12.893149960120038,
         "target_preserv_pct_mean": 100.0,
+        "sidelobe_vs_sub_db_mean": 0.0,
+        "late_noise_vs_sub_db_mean": 0.0,
+        "max_c1_c0_ratio": 0.0,
         "tcr_gain_vs_sub_db": 0.0
       },
-      "Method B (SVD K=1)": {
-        "dwsr_db_mean": 38.8774153674905,
-        "dwsr_db_min": 31.991000910657455,
-        "early_resid_pct_mean": 1.2082787462263247,
-        "tcr_db_mean": 20.38021994658967,
-        "target_preserv_pct_mean": 100.20019788646239,
-        "tcr_gain_vs_sub_db": 7.048056020136105
+      "Method B (SVD K=1, Main)": {
+        "dwsr_db_mean": 39.282541722219506,
+        "dwsr_db_min": 32.062530623400576,
+        "early_resid_pct_mean": 1.160747523014071,
+        "tcr_db_mean": 21.638812049403462,
+        "target_preserv_pct_mean": 100.1325707855306,
+        "sidelobe_vs_sub_db_mean": -0.8605570565257842,
+        "late_noise_vs_sub_db_mean": 0.005713171222013471,
+        "max_c1_c0_ratio": 0.0,
+        "tcr_gain_vs_sub_db": 8.745662089283424
       },
-      "Method B (SVD K=2)": {
-        "dwsr_db_mean": 41.945114835658266,
-        "dwsr_db_min": 34.689975425983846,
-        "early_resid_pct_mean": 0.8595675861553742,
-        "tcr_db_mean": 23.994941549533348,
-        "target_preserv_pct_mean": 101.75395267541893,
-        "tcr_gain_vs_sub_db": 10.662777623079783
+      "Method B (SVD K=2, Reg)": {
+        "dwsr_db_mean": 39.39567017844099,
+        "dwsr_db_min": 32.258794181180185,
+        "early_resid_pct_mean": 1.1436518502195778,
+        "tcr_db_mean": 21.68125685602281,
+        "target_preserv_pct_mean": 100.1307274499801,
+        "sidelobe_vs_sub_db_mean": -0.8647139378731171,
+        "late_noise_vs_sub_db_mean": -0.000466007530004052,
+        "max_c1_c0_ratio": 0.8754774337143048,
+        "tcr_gain_vs_sub_db": 8.788106895902771
+      },
+      "Method B (SVD K=2, Unreg)": {
+        "dwsr_db_mean": 43.876302645236244,
+        "dwsr_db_min": 36.617447187003634,
+        "early_resid_pct_mean": 0.6841411194118742,
+        "tcr_db_mean": 26.32768983645378,
+        "target_preserv_pct_mean": 101.58989391061804,
+        "sidelobe_vs_sub_db_mean": 1.2668800036138368,
+        "late_noise_vs_sub_db_mean": 4.700438046882177,
+        "max_c1_c0_ratio": 48.85624150844986,
+        "tcr_gain_vs_sub_db": 13.43453987633374
       }
     }
+  },
+  "hardware_internal_ghost": {
+    "metal_count": 20,
+    "metal_delta_d_mean_cm": 28.840000000000025,
+    "metal_delta_d_std_cm": 0.46303347611161105,
+    "metal_rel_amp_mean_pct": 17.537223806110074,
+    "wall_count": 20,
+    "wall_delta_d_mean_cm": 29.55000000000003,
+    "wall_delta_d_std_cm": 0.5054700782440062,
+    "wall_rel_amp_mean_pct": 19.61406577951636,
+    "feeder_114cm_metal_count": 20,
+    "feeder_114cm_metal_delta_d_mean_cm": 114.07000000000009,
+    "feeder_114cm_metal_delta_d_std_cm": 0.7246378405796903,
+    "feeder_114cm_metal_rel_amp_mean_pct": 28.670353331569615,
+    "feeder_114cm_wall_count": 20,
+    "feeder_114cm_wall_delta_d_mean_cm": 113.91000000000008,
+    "feeder_114cm_wall_delta_d_std_cm": 0.5530822723609903,
+    "feeder_114cm_wall_rel_amp_mean_pct": 30.005745456805872
+  },
+  "ranging_63ch_speed_of_light_check": {
+    "metal_cal": {
+      "slope": 0.987025884532979,
+      "intercept_cm": 0.8625890323700949,
+      "r2": 0.9994139336244297,
+      "implied_c_mps": 303733126.6563994,
+      "c_rel_err_pct": 1.3144655748476008
+    },
+    "metal_test": {
+      "slope": 1.0081945428773937,
+      "intercept_cm": -0.5338678242381729,
+      "r2": 0.9991641594517421,
+      "implied_c_mps": 297355763.44659674,
+      "c_rel_err_pct": -0.8127938139802282
+    },
+    "metal_all": {
+      "slope": 0.999077760167726,
+      "intercept_cm": 0.07692840473722616,
+      "r2": 0.9991637517693408,
+      "implied_c_mps": 300069193.7629265,
+      "c_rel_err_pct": 0.0923091143695487
+    }
+  },
+  "sensitivity_analysis": {
+    "fsp_thresh": [
+      {
+        "fsp_thresh": 0.3,
+        "metal_test_rmse_cm": 0.455796007003136,
+        "wall_test_rmse_cm": 0.7541551564499582
+      },
+      {
+        "fsp_thresh": 0.35,
+        "metal_test_rmse_cm": 0.455796007003136,
+        "wall_test_rmse_cm": 0.7541551564499582
+      },
+      {
+        "fsp_thresh": 0.4,
+        "metal_test_rmse_cm": 0.455796007003136,
+        "wall_test_rmse_cm": 0.7541551564499582
+      },
+      {
+        "fsp_thresh": 0.45,
+        "metal_test_rmse_cm": 0.455796007003136,
+        "wall_test_rmse_cm": 0.7541551564499582
+      },
+      {
+        "fsp_thresh": 0.5,
+        "metal_test_rmse_cm": 0.455796007003136,
+        "wall_test_rmse_cm": 0.7541551564499582
+      }
+    ],
+    "wiener_regularization": [
+      {
+        "reg_floor": 0.01,
+        "reg_rel": 0.015,
+        "metal_oos_cf": 0.9767205764305006,
+        "metal_oos_phase_rms_rad": 0.11261461868937736,
+        "metal_test_rmse_cm": 0.45579600700313694,
+        "wall_test_rmse_cm": 0.7534918712236146
+      },
+      {
+        "reg_floor": 0.02,
+        "reg_rel": 0.03,
+        "metal_oos_cf": 0.9767244047402024,
+        "metal_oos_phase_rms_rad": 0.1127123196785226,
+        "metal_test_rmse_cm": 0.45579600700313694,
+        "wall_test_rmse_cm": 0.7541551564499592
+      },
+      {
+        "reg_floor": 0.04,
+        "reg_rel": 0.06,
+        "metal_oos_cf": 0.9768033058297872,
+        "metal_oos_phase_rms_rad": 0.11294237377481597,
+        "metal_test_rmse_cm": 0.4566180022732393,
+        "wall_test_rmse_cm": 0.7604275113382368
+      }
+    ]
+  },
+  "packet_consistency_sample": {
+    "n_checked": 50,
+    "anomalous_groups": [
+      {
+        "dataset": "empty",
+        "name": "data2",
+        "packet_rel_diff": 0.3667841468512288,
+        "n_packets": 5
+      }
+    ],
+    "normal_min_pct": 0.5250232928154857,
+    "normal_max_pct": 4.840137612390861
   },
   "ranging_summary": [
     {
       "split": "Metal Cal",
       "model": "Single-ch (Uncal)",
-      "mae_cm": 1.275000000000005,
-      "rmse_cm": 1.5118697033805597,
+      "mae_cm": 1.2500000000000056,
+      "rmse_cm": 1.5076471735787602,
       "max_abs_cm": 2.8000000000000247,
-      "bias_cm": 0.44500000000002976
+      "bias_cm": 0.46000000000003033
     },
     {
       "split": "Metal Cal",
       "model": "Single-ch (Cal+SVD)",
-      "mae_cm": 1.3800000000000034,
-      "rmse_cm": 1.7934603424664881,
-      "max_abs_cm": 3.450000000000031,
-      "bias_cm": 0.3600000000000314
+      "mae_cm": 1.2250000000000094,
+      "rmse_cm": 1.5055729806289784,
+      "max_abs_cm": 2.8000000000000247,
+      "bias_cm": 0.48500000000003096
     },
     {
       "split": "Metal Cal",
       "model": "63-ch Coherent 1st-Nyq",
-      "mae_cm": 0.4400000000000038,
-      "rmse_cm": 0.6576473218983075,
-      "max_abs_cm": 1.6500000000000181,
-      "bias_cm": 0.37000000000003364
+      "mae_cm": 0.42000000000002197,
+      "rmse_cm": 0.6457553716385311,
+      "max_abs_cm": 1.600000000000018,
+      "bias_cm": 0.3800000000000353
     },
     {
       "split": "Metal Cal",
       "model": "63-ch Incoherent",
-      "mae_cm": 0.24500000000000188,
-      "rmse_cm": 0.3460491294599669,
+      "mae_cm": 0.22499999999999964,
+      "rmse_cm": 0.338008875623112,
       "max_abs_cm": 0.8500000000000174,
-      "bias_cm": 0.05500000000003169
+      "bias_cm": 0.05500000000003391
     },
     {
       "split": "Metal Cal",
       "model": "63-ch Huber WLS-TOA",
-      "mae_cm": 0.23818269933683633,
-      "rmse_cm": 0.3415394699924042,
-      "max_abs_cm": 0.8148465130171312,
-      "bias_cm": 0.08498570079530476
+      "mae_cm": 0.22139042461758573,
+      "rmse_cm": 0.34577160489136244,
+      "max_abs_cm": 0.8221387213763087,
+      "bias_cm": 0.07211456984862807
     },
     {
       "split": "Metal Cal",
       "model": "63-ch Coherent 2nd-Nyq (Main)",
-      "mae_cm": 0.2599999999999897,
-      "rmse_cm": 0.3633180424916957,
+      "mae_cm": 0.25499999999999134,
+      "rmse_cm": 0.35742132001322635,
       "max_abs_cm": 0.9000000000000175,
-      "bias_cm": 0.01000000000003276
+      "bias_cm": 0.005000000000032201
     },
     {
       "split": "Metal Test",
       "model": "Single-ch (Uncal)",
+      "mae_cm": 1.6300000000000125,
+      "rmse_cm": 1.9327441631007638,
+      "max_abs_cm": 4.000000000000059,
+      "bias_cm": 1.010000000000034
+    },
+    {
+      "split": "Metal Test",
+      "model": "Single-ch (Cal+SVD)",
       "mae_cm": 1.6800000000000126,
-      "rmse_cm": 1.9102355875650716,
-      "max_abs_cm": 3.550000000000064,
-      "bias_cm": 1.0100000000000353
-    },
-    {
-      "split": "Metal Test",
-      "model": "Single-ch (Cal+SVD)",
-      "mae_cm": 1.6450000000000131,
-      "rmse_cm": 1.9298315988707566,
-      "max_abs_cm": 3.900000000000048,
-      "bias_cm": 1.055000000000034
+      "rmse_cm": 1.9788885769542632,
+      "max_abs_cm": 4.100000000000048,
+      "bias_cm": 1.0400000000000342
     },
     {
       "split": "Metal Test",
       "model": "63-ch Coherent 1st-Nyq",
-      "mae_cm": 0.44000000000002154,
-      "rmse_cm": 0.542678542048625,
-      "max_abs_cm": 1.2500000000000289,
-      "bias_cm": 0.3600000000000325
+      "mae_cm": 0.4050000000000214,
+      "rmse_cm": 0.5289139816643338,
+      "max_abs_cm": 1.3000000000000234,
+      "bias_cm": 0.3350000000000336
     },
     {
       "split": "Metal Test",
       "model": "63-ch Incoherent",
-      "mae_cm": 0.3600000000000164,
-      "rmse_cm": 0.47486840282336323,
-      "max_abs_cm": 1.2000000000000344,
-      "bias_cm": 0.07000000000003392
+      "mae_cm": 0.35000000000001086,
+      "rmse_cm": 0.45771169965384234,
+      "max_abs_cm": 1.1500000000000288,
+      "bias_cm": 0.060000000000035025
     },
     {
       "split": "Metal Test",
       "model": "63-ch Huber WLS-TOA",
-      "mae_cm": 0.3626084423600595,
-      "rmse_cm": 0.5133810786643677,
-      "max_abs_cm": 1.349618216478421,
-      "bias_cm": 0.09083705463515557
+      "mae_cm": 0.37372352647511264,
+      "rmse_cm": 0.5038840451502892,
+      "max_abs_cm": 1.275969583506209,
+      "bias_cm": 0.09819172573170554
     },
     {
       "split": "Metal Test",
       "model": "63-ch Coherent 2nd-Nyq (Main)",
-      "mae_cm": 0.36000000000000976,
-      "rmse_cm": 0.45387222871641386,
+      "mae_cm": 0.3550000000000081,
+      "rmse_cm": 0.45579600700313694,
       "max_abs_cm": 1.1000000000000232,
-      "bias_cm": 0.02000000000003277
+      "bias_cm": 0.02500000000003444
     },
     {
       "split": "Wall Cal (Cross-Target)",
       "model": "Single-ch (Uncal)",
-      "mae_cm": 1.775000000000027,
-      "rmse_cm": 2.0747891459134125,
+      "mae_cm": 1.8500000000000256,
+      "rmse_cm": 2.2017038856304256,
       "max_abs_cm": 4.100000000000015,
-      "bias_cm": 1.4750000000000356
+      "bias_cm": 1.5900000000000343
     },
     {
       "split": "Wall Cal (Cross-Target)",
       "model": "Single-ch (Cal+SVD)",
-      "mae_cm": 1.9350000000000265,
-      "rmse_cm": 2.3643709522831053,
-      "max_abs_cm": 4.850000000000065,
-      "bias_cm": 1.5650000000000381
+      "mae_cm": 1.730000000000027,
+      "rmse_cm": 2.0531682834098413,
+      "max_abs_cm": 4.100000000000015,
+      "bias_cm": 1.540000000000037
     },
     {
       "split": "Wall Cal (Cross-Target)",
       "model": "63-ch Coherent 1st-Nyq",
-      "mae_cm": 1.3450000000000273,
-      "rmse_cm": 1.5052408445162788,
+      "mae_cm": 1.3450000000000284,
+      "rmse_cm": 1.5136875503220872,
       "max_abs_cm": 2.7500000000000133,
-      "bias_cm": 1.315000000000035
+      "bias_cm": 1.3150000000000361
     },
     {
       "split": "Wall Cal (Cross-Target)",
       "model": "63-ch Incoherent",
-      "mae_cm": 0.8050000000000367,
-      "rmse_cm": 0.9360822613424868,
-      "max_abs_cm": 1.600000000000068,
-      "bias_cm": 0.8050000000000367
+      "mae_cm": 0.8000000000000368,
+      "rmse_cm": 0.922767576370163,
+      "max_abs_cm": 1.5500000000000735,
+      "bias_cm": 0.8000000000000368
     },
     {
       "split": "Wall Cal (Cross-Target)",
       "model": "63-ch Huber WLS-TOA",
-      "mae_cm": 0.8753870185218238,
-      "rmse_cm": 0.9890240286046269,
-      "max_abs_cm": 1.5819818984310174,
-      "bias_cm": 0.8753870185218238
+      "mae_cm": 0.857339672396973,
+      "rmse_cm": 0.9542750477026928,
+      "max_abs_cm": 1.5331418022469956,
+      "bias_cm": 0.857339672396973
     },
     {
       "split": "Wall Cal (Cross-Target)",
       "model": "63-ch Coherent 2nd-Nyq (Main)",
-      "mae_cm": 0.6650000000000371,
-      "rmse_cm": 0.8469061341140781,
-      "max_abs_cm": 1.5000000000000568,
-      "bias_cm": 0.6650000000000371
+      "mae_cm": 0.6550000000000378,
+      "rmse_cm": 0.821735967327738,
+      "max_abs_cm": 1.4000000000000679,
+      "bias_cm": 0.6550000000000378
     },
     {
       "split": "Wall Test (Cross-Target)",
       "model": "Single-ch (Uncal)",
-      "mae_cm": 1.5000000000000402,
-      "rmse_cm": 1.7646529403823648,
-      "max_abs_cm": 3.550000000000053,
-      "bias_cm": 1.5000000000000402
+      "mae_cm": 1.6000000000000418,
+      "rmse_cm": 1.8621224449536458,
+      "max_abs_cm": 2.950000000000097,
+      "bias_cm": 1.6000000000000418
     },
     {
       "split": "Wall Test (Cross-Target)",
       "model": "Single-ch (Cal+SVD)",
-      "mae_cm": 1.5800000000000316,
-      "rmse_cm": 1.8973665961010628,
+      "mae_cm": 1.6900000000000432,
+      "rmse_cm": 1.898025289610273,
       "max_abs_cm": 2.950000000000097,
-      "bias_cm": 1.4500000000000435
+      "bias_cm": 1.6900000000000432
     },
     {
       "split": "Wall Test (Cross-Target)",
       "model": "63-ch Coherent 1st-Nyq",
-      "mae_cm": 1.2000000000000393,
-      "rmse_cm": 1.3485177047410575,
-      "max_abs_cm": 2.550000000000013,
-      "bias_cm": 1.2000000000000393
+      "mae_cm": 1.1650000000000411,
+      "rmse_cm": 1.3091027461586395,
+      "max_abs_cm": 2.5000000000000133,
+      "bias_cm": 1.1650000000000411
     },
     {
       "split": "Wall Test (Cross-Target)",
       "model": "63-ch Incoherent",
-      "mae_cm": 0.8050000000000418,
-      "rmse_cm": 0.9250675651000216,
-      "max_abs_cm": 1.850000000000085,
-      "bias_cm": 0.8050000000000418
+      "mae_cm": 0.800000000000043,
+      "rmse_cm": 0.9189668111526572,
+      "max_abs_cm": 1.8000000000000904,
+      "bias_cm": 0.800000000000043
     },
     {
       "split": "Wall Test (Cross-Target)",
       "model": "63-ch Huber WLS-TOA",
-      "mae_cm": 0.8701172384814349,
-      "rmse_cm": 1.0103863760681238,
-      "max_abs_cm": 1.92387962983116,
-      "bias_cm": 0.8701172384814349
+      "mae_cm": 0.871974124219399,
+      "rmse_cm": 1.0022152280469312,
+      "max_abs_cm": 1.876267813205601,
+      "bias_cm": 0.8587916012362374
     },
     {
       "split": "Wall Test (Cross-Target)",
       "model": "63-ch Coherent 2nd-Nyq (Main)",
-      "mae_cm": 0.6250000000000377,
-      "rmse_cm": 0.7682772936902822,
-      "max_abs_cm": 1.7000000000000792,
-      "bias_cm": 0.60500000000004
+      "mae_cm": 0.6150000000000366,
+      "rmse_cm": 0.7541551564499592,
+      "max_abs_cm": 1.6500000000000847,
+      "bias_cm": 0.5950000000000388
     }
   ],
   "ranging_wall_within_target": [
     {
       "split": "Wall Test (Within-Target)",
       "model": "Single-ch (Uncal)",
-      "mae_cm": 0.7350000000000007,
-      "rmse_cm": 0.9517089891347996,
-      "max_abs_cm": 1.800000000000046,
-      "bias_cm": -0.22499999999995693
+      "mae_cm": 0.8400000000000013,
+      "rmse_cm": 0.9615092303249065,
+      "max_abs_cm": 1.5499999999999403,
+      "bias_cm": -0.13999999999996068
     },
     {
       "split": "Wall Test (Within-Target)",
       "model": "Single-ch (Cal+SVD)",
-      "mae_cm": 1.0950000000000049,
-      "rmse_cm": 1.250499900039976,
-      "max_abs_cm": 2.349999999999952,
-      "bias_cm": -0.29499999999996085
+      "mae_cm": 0.7600000000000028,
+      "rmse_cm": 0.858778201865888,
+      "max_abs_cm": 1.3999999999999568,
+      "bias_cm": -0.049999999999957856
     },
     {
       "split": "Wall Test (Within-Target)",
       "model": "63-ch Coherent 1st-Nyq",
-      "mae_cm": 0.5350000000000099,
-      "rmse_cm": 0.6385530518289224,
-      "max_abs_cm": 1.0500000000000842,
-      "bias_cm": 0.4050000000000398
+      "mae_cm": 0.5400000000000122,
+      "rmse_cm": 0.633640276497659,
+      "max_abs_cm": 1.0000000000000897,
+      "bias_cm": 0.37000000000003974
     },
     {
       "split": "Wall Test (Within-Target)",
       "model": "63-ch Incoherent",
-      "mae_cm": 0.3700000000000103,
-      "rmse_cm": 0.49295030175467025,
-      "max_abs_cm": 1.1000000000000787,
-      "bias_cm": 0.09000000000003894
+      "mae_cm": 0.35000000000001474,
+      "rmse_cm": 0.4732863826479895,
+      "max_abs_cm": 1.0500000000000842,
+      "bias_cm": 0.05000000000004112
     },
     {
       "split": "Wall Test (Within-Target)",
       "model": "63-ch Huber WLS-TOA",
-      "mae_cm": 0.403525211534172,
-      "rmse_cm": 0.5151682548825235,
-      "max_abs_cm": 1.075498069526759,
-      "bias_cm": 0.06379134958187371
+      "mae_cm": 0.38593690688594084,
+      "rmse_cm": 0.5028586098135869,
+      "max_abs_cm": 1.1269478175851333,
+      "bias_cm": 0.07289070283920895
     },
     {
       "split": "Wall Test (Within-Target)",
       "model": "63-ch Coherent 2nd-Nyq (Main)",
-      "mae_cm": 0.3850000000000042,
-      "rmse_cm": 0.515994186013774,
-      "max_abs_cm": 1.1000000000000787,
-      "bias_cm": 0.015000000000038316
+      "mae_cm": 0.3850000000000081,
+      "rmse_cm": 0.5062114182829306,
+      "max_abs_cm": 1.0500000000000842,
+      "bias_cm": -0.004999999999960036
     }
   ]
 }

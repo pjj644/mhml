@@ -90,9 +90,15 @@ def extract_wall_ridge_points(
     x_bounds_cm: tuple[float, float] | None = None,
     z_bounds_cm: tuple[float, float] | None = None,
     amp_rel_thresh: float = 0.25,
-    first_peak_frac: float = 0.65,
+    first_peak_frac: float = 0.80,
+    weight_volume: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Extract sub-voxel range-ridge 3D surface points `(N, 3)` (m) and amplitudes `(N,)`."""
+    """Extract sub-voxel range-ridge 3D surface points `(N, 3)` (m) and confidence weights `(N,)`.
+
+    Peak locations are extracted strictly from unbiased `volume` (e.g. pure de-gained `|V_BP|/G(y)`),
+    while optional `weight_volume` (e.g. `|V_BP|/G(y) * sqrt(CF)`) supplies coherence-weighted
+    RANSAC/SVD confidence without shifting peak positions (V2-C3).
+    """
     x_cm = grid.x_cm
     y_cm = grid.y_cm
     z_cm = grid.z_cm
@@ -152,7 +158,12 @@ def extract_wall_ridge_points(
             offset = _parabolic_subvoxel_offset(prof, k_best)
             y_val_cm = float(y_cm[iy_idx[k_best]]) + offset * dy_cm
             pts_list.append([float(grid.x_m[ix]), y_val_cm / 100.0, float(grid.z_m[iz])])
-            amps_list.append(float(prof[k_best]))
+            w_val = (
+                float(weight_volume[ix, iy_idx[k_best], iz])
+                if weight_volume is not None
+                else float(prof[k_best])
+            )
+            amps_list.append(w_val)
 
     if len(pts_list) < 3:
         raise ValueError(f"Insufficient wall ridge points extracted: {len(pts_list)}")
@@ -290,15 +301,20 @@ def analyze_through_wall_shadow_3d(
     grid: VoxelGrid3D,
     front_wall: PlaneFitResult,
     back_wall: PlaneFitResult | None = None,
-    back_y_bounds_cm: tuple[float, float] = (188.0, 236.0),
-) -> dict[str, float]:
-    """Compare Back Wall B amplitude and apparent y-position behind vs outside Front Wall A."""
+    back_y_bounds_cm: tuple[float, float] = (188.0, 238.0),
+) -> dict[str, Any]:
+    """Compare Back Wall B amplitude and apparent y-position behind vs outside Front Wall A.
+
+    Aligned with Problem 2's full-shadow and left/right spatial-heterogeneity diagnostics
+    so 2D and 3D dielectric/diffraction conclusions are mutually consistent.
+    """
     x_cm = grid.x_cm
     y_cm = grid.y_cm
     if back_wall is not None:
-        y_center = back_wall.y_at_x0_zmid_cm
-        lo = max(float(y_cm[0]), y_center - 12.0)
-        hi = min(float(y_cm[-1]), y_center + 28.0)
+        # Evaluate back wall y at scene center x=60 cm
+        y_center = -(back_wall.a * 0.60 + back_wall.c * 0.545 + back_wall.d_m) / back_wall.b * 100.0
+        lo = max(float(y_cm[0]), min(188.0, y_center - 16.0))
+        hi = min(float(y_cm[-1]), max(238.0, y_center + 30.0))
     else:
         lo, hi = back_y_bounds_cm
     iy_mask = (y_cm >= lo) & (y_cm <= hi)
@@ -316,8 +332,8 @@ def analyze_through_wall_shadow_3d(
         [y_sub[k] + _parabolic_subvoxel_offset(max_xz[i], int(k)) * dy_cm for i, k in enumerate(peak_idx)]
     )
 
-    x_occ_lo = front_wall.bbox_cm["x_min_cm"] + 4.0
-    x_occ_hi = front_wall.bbox_cm["x_max_cm"] - 4.0
+    x_occ_lo = front_wall.bbox_cm["x_min_cm"] + 5.0
+    x_occ_hi = front_wall.bbox_cm["x_max_cm"] - 5.0
     occ_mask = (x_cm >= x_occ_lo) & (x_cm <= x_occ_hi)
     unocc_mask = (x_cm <= x_occ_lo - 10.0) | (x_cm >= x_occ_hi + 10.0)
 
@@ -328,8 +344,10 @@ def analyze_through_wall_shadow_3d(
             "shadow_atten_db": 0.0,
             "unocc_y_mean_cm": float(np.mean(y_peak_x)),
             "occ_y_mean_cm": float(np.mean(y_peak_x)),
+            "occ_y_iqr_cm": 0.0,
             "apparent_delay_cm": 0.0,
             "est_wall_eps_r": 1.0,
+            "dielectric_identifiable_full_zone": False,
         }
 
     unocc_amp = float(np.mean(peak_amp_x[unocc_mask]))
@@ -337,23 +355,53 @@ def analyze_through_wall_shadow_3d(
     atten_db = float(20.0 * np.log10(max(occ_amp, 1e-12) / max(unocc_amp, 1e-12)))
 
     unocc_y = float(np.median(y_peak_x[unocc_mask]))
-    occ_y = float(np.median(y_peak_x[occ_mask]))
-    delay_cm = occ_y - unocc_y
+    occ_y_vals = y_peak_x[occ_mask]
+    occ_y = float(np.median(occ_y_vals))
+    occ_y_iqr = float(np.percentile(occ_y_vals, 75) - np.percentile(occ_y_vals, 25))
+    delay_cm = float(occ_y - unocc_y)
 
-    # First-order permittivity estimate: Delta_y ~ (sqrt(eps_r) - 1) * d_A / cos(alpha)
+    # Left-half vs right-half shadow diagnostics matching Problem 2
+    x_mid = 0.5 * (x_occ_lo + x_occ_hi)
+    left_mask = (x_cm >= x_occ_lo) & (x_cm <= x_mid)
+    right_mask = (x_cm > x_mid) & (x_cm <= x_occ_hi)
+    left_delay = float(np.median(y_peak_x[left_mask]) - unocc_y) if np.any(left_mask) else delay_cm
+    right_delay = float(np.median(y_peak_x[right_mask]) - unocc_y) if np.any(right_mask) else delay_cm
+    left_atten_db = (
+        float(20.0 * np.log10(max(float(np.mean(peak_amp_x[left_mask])), 1e-12) / max(unocc_amp, 1e-12)))
+        if np.any(left_mask)
+        else atten_db
+    )
+    right_atten_db = (
+        float(20.0 * np.log10(max(float(np.mean(peak_amp_x[right_mask])), 1e-12) / max(unocc_amp, 1e-12)))
+        if np.any(right_mask)
+        else atten_db
+    )
+
+    # Snell exact permittivity estimate for full zone and left sub-zone
     d_wall_a_cm = 10.5
-    cos_alpha = float(np.cos(np.deg2rad(front_wall.azimuth_deg)))
-    n_eff = max(1.0, 1.0 + max(0.0, delay_cm) * cos_alpha / d_wall_a_cm)
-    eps_r = float(n_eff**2)
+    alpha = np.deg2rad(front_wall.azimuth_deg)
+    cos_a, sin_a = float(np.cos(alpha)), float(np.sin(alpha))
+    eps_r = float(((max(0.0, delay_cm) / d_wall_a_cm) + cos_a) ** 2 + sin_a**2)
+    left_eps_r = float(((max(0.0, left_delay) / d_wall_a_cm) + cos_a) ** 2 + sin_a**2)
+    identifiable = bool((delay_cm > 2.0) and (occ_y_iqr < 12.0))
 
     return {
+        "occluded_x_range_cm": [float(x_occ_lo), float(x_occ_hi)],
+        "y_search_cm": [float(lo), float(hi)],
         "unocc_amp_mean": unocc_amp,
         "occ_amp_mean": occ_amp,
         "shadow_atten_db": atten_db,
         "unocc_y_mean_cm": unocc_y,
         "occ_y_mean_cm": occ_y,
-        "apparent_delay_cm": float(delay_cm),
+        "occ_y_iqr_cm": occ_y_iqr,
+        "apparent_delay_cm": delay_cm,
         "est_wall_eps_r": eps_r,
+        "left_half_delay_cm": left_delay,
+        "right_half_delay_cm": right_delay,
+        "left_half_atten_db": left_atten_db,
+        "right_half_atten_db": right_atten_db,
+        "left_half_eps_r": left_eps_r,
+        "dielectric_identifiable_full_zone": identifiable,
     }
 
 
@@ -363,15 +411,24 @@ def _compute_wall_slice_metrics(
     y_cm: np.ndarray,
     gain_y: np.ndarray | None = None,
     wall_a_y: tuple[float, float] = (25.0, 85.0),
-    wall_b_y: tuple[float, float] = (185.0, 235.0),
+    wall_b_y: tuple[float, float] = (186.0, 238.0),
     clutter_a_y: tuple[float, float] = (90.0, 130.0),
-    clutter_b_y: tuple[float, float] = (115.0, 175.0),
+    clutter_b_y: tuple[float, float] = (95.0, 175.0),
+    clutter_x_span: tuple[float, float] = (-15.0, 135.0),
 ) -> dict[str, float]:
-    """Compute Front Wall A SCR, Back Wall B SCR, CNR, and background clutter RMS."""
+    """Compute Front Wall A SCR, Back Wall B SCR, and unified Problem-2-parity CNR_B (V2-H2).
+
+    Uses the EXACT same Back Wall B ROI (`y in [186, 238] cm`), cavity clutter ROI
+    (`x in [-15, 135] cm, y in [95, 175] cm`), and top-10% ridge mean `CNR_B` definition as
+    `problem2/gain_compensation.py:evaluate_wall_image_metrics`, eliminating cross-problem drift.
+    """
     mask_a = (y_cm >= wall_a_y[0]) & (y_cm <= wall_a_y[1])
     mask_b = (y_cm >= wall_b_y[0]) & (y_cm <= wall_b_y[1])
     mask_ca = (y_cm >= clutter_a_y[0]) & (y_cm <= clutter_a_y[1])
     mask_cb = (y_cm >= clutter_b_y[0]) & (y_cm <= clutter_b_y[1])
+    mask_cx = (x_cm >= clutter_x_span[0]) & (x_cm <= clutter_x_span[1])
+    if not np.any(mask_cx):
+        mask_cx = np.ones(x_cm.size, dtype=bool)
 
     # De-gain for Wall A SCR so far-range amplification doesn't distort near-range clutter ratio
     slice_degain = slice_xy if gain_y is None else (slice_xy / np.maximum(gain_y[None, :], 1e-6))
@@ -382,16 +439,22 @@ def _compute_wall_slice_metrics(
     clutter_a_rms = float(np.sqrt(np.mean(reg_ca**2))) + 1e-18
 
     reg_b = slice_xy[:, mask_b]
-    reg_cb = slice_xy[:, mask_cb]
+    reg_cb = slice_xy[np.ix_(mask_cx, mask_cb)]
     peak_b = float(np.max(reg_b))
     clutter_b_rms = float(np.sqrt(np.mean(reg_cb**2))) + 1e-18
     clutter_b_mean = float(np.mean(reg_cb))
     clutter_b_std = float(np.std(reg_cb)) + 1e-18
 
+    # Unified Problem-2 parity CNR_B: top-10% ridge mean vs cavity clutter
+    b_vals = reg_b.ravel()
+    q90 = float(np.quantile(b_vals, 0.90)) if b_vals.size else 0.0
+    top10_sel = b_vals[b_vals >= q90]
+    top10_b = float(np.mean(top10_sel)) if top10_sel.size else float(np.mean(b_vals))
     b_ridge_mean = float(np.mean(np.max(reg_b, axis=1)))
     scr_a_db = float(20.0 * np.log10(peak_a / clutter_a_rms))
     scr_b_db = float(20.0 * np.log10(peak_b / clutter_b_rms))
-    cnr_b = float((b_ridge_mean - clutter_b_mean) / clutter_b_std)
+    cnr_b = float(max((top10_b - clutter_b_mean) / clutter_b_std, 1e-6))
+    cnr_b_ridge_mean = float(max((b_ridge_mean - clutter_b_mean) / clutter_b_std, 1e-6))
     b_to_a_ratio = float(peak_b / max(float(np.max(slice_xy[:, mask_a])), 1e-18))
 
     return {
@@ -401,6 +464,7 @@ def _compute_wall_slice_metrics(
         "scr_a_db": scr_a_db,
         "scr_b_db": scr_b_db,
         "cnr_b": cnr_b,
+        "cnr_b_ridge_mean": cnr_b_ridge_mean,
         "b_to_a_ratio": b_to_a_ratio,
         "n_x": float(x_cm.size),
     }
@@ -442,6 +506,8 @@ def compare_3d_vs_2d_wall(
         "cf_scr_b_gain_db": m3d["scr_b_db"] - m2d["scr_b_db"],
         "cf_cnr_b_3d": m3d["cnr_b"],
         "cf_cnr_b_2d": m2d["cnr_b"],
+        "cf_cnr_b_3d_db": float(20.0 * np.log10(max(m3d["cnr_b"], 1e-6))),
+        "cf_cnr_b_2d_db": float(20.0 * np.log10(max(m2d["cnr_b"], 1e-6))),
         "bp_scr_b_3d_db": m3d_bp["scr_b_db"],
         "bp_scr_b_2d_db": m2d_bp["scr_b_db"],
         "bp_scr_b_gain_db": m3d_bp["scr_b_db"] - m2d_bp["scr_b_db"],
@@ -460,14 +526,15 @@ def analyze_wall_3d(
     """Run Problem 3.1 3D wall extraction, RANSAC plane fitting, shadow & 2D/3D analysis."""
     vol_cf = result_3d.v_cf
     grid = result_3d.grid
-    # De-gained |V_BP| eliminates both CF specular-kurtosis bias (+3-4 cm) and G'(r) tilt bias,
-    # while v_cf suppresses clutter and provides coherence-weighted RANSAC confidence.
+    # V2-C3: Pure de-gained |V_BP|/G(y) locates unbiased sub-voxel ridge positions AND weights
+    # across the full vertical aperture z in [24.5, 74.5] cm (avoiding CF concentration around
+    # z_t=54.5 cm which collapses the vertical lever arm and induces artificial tilt).
     if result_3d.gain_config.enabled:
-        g_y = result_3d.gain_config.evaluate_numpy(grid.y_m)[None, :, None]
-        vol_ridge = (result_3d.v_bp_abs / np.maximum(g_y, 1e-6)) * np.sqrt(
-            np.clip(result_3d.cf, 0.0, 1.0) + 1e-4
-        )
+        g_y_1d = result_3d.gain_config.evaluate_numpy(grid.y_m)
+        g_y = g_y_1d[None, :, None]
+        vol_ridge = result_3d.v_bp_abs / np.maximum(g_y, 1e-6)
     else:
+        g_y_1d = None
         vol_ridge = result_3d.v_bp_abs
 
     pts_a, w_a = extract_wall_ridge_points(
@@ -475,8 +542,8 @@ def analyze_wall_3d(
         grid,
         y_bounds_cm=front_y_bounds_cm,
         z_bounds_cm=z_fit_bounds_cm,
-        amp_rel_thresh=0.22,
-        first_peak_frac=0.65,
+        amp_rel_thresh=0.25,
+        first_peak_frac=0.80,
     )
     plane_a = fit_plane_ransac_svd(
         pts_a,
@@ -491,8 +558,8 @@ def analyze_wall_3d(
         grid,
         y_bounds_cm=back_y_bounds_cm,
         z_bounds_cm=z_fit_bounds_cm,
-        amp_rel_thresh=0.18,
-        first_peak_frac=0.65,
+        amp_rel_thresh=0.35,
+        first_peak_frac=0.80,
     )
     plane_b = fit_plane_ransac_svd(
         pts_b,
@@ -512,22 +579,68 @@ def analyze_wall_3d(
     ablation_nyq: dict[str, float] | None = None
     if result_3d_1st_nyq is not None:
         iz = int(np.argmin(np.abs(grid.z_cm - 54.5)))
+        z_eval_m = float(grid.z_m[iz])
+        # V2-H2: pass identical `gain_y=g_y_1d` so `scr_a_2nd_db` matches `cf_scr_a_3d_db` exactly,
+        # and evaluate Wall A peak tightly along the fitted Wall A strip (|y - y_A(x)| <= 6 cm)
+        # so defocused sidelobe blobs drifting to box corners do not mask true Wall A collapse.
+        m_2nd = _compute_wall_slice_metrics(result_3d.v_cf[:, :, iz], grid.x_cm, grid.y_cm, gain_y=g_y_1d)
+        m_1st = _compute_wall_slice_metrics(result_3d_1st_nyq.v_cf[:, :, iz], grid.x_cm, grid.y_cm, gain_y=g_y_1d)
+
+        xx_sl, yy_sl = np.meshgrid(grid.x_cm, grid.y_cm, indexing="ij")
+        y_a_line = -(plane_a.a * (xx_sl / 100.0) + plane_a.c * z_eval_m + plane_a.d_m) / plane_a.b * 100.0
+        on_wall_a = (
+            (xx_sl >= plane_a.bbox_cm["x_min_cm"])
+            & (xx_sl <= plane_a.bbox_cm["x_max_cm"])
+            & (np.abs(yy_sl - y_a_line) <= 6.0)
+        )
+        s2_sl = result_3d.v_cf[:, :, iz]
+        s1_sl = result_3d_1st_nyq.v_cf[:, :, iz]
+        pk2_on = float(np.max(s2_sl[on_wall_a])) if np.any(on_wall_a) else float(np.max(s2_sl))
+        pk1_on = float(np.max(s1_sl[on_wall_a])) if np.any(on_wall_a) else float(np.max(s1_sl))
+
+        # V3-H2: Compute true on-wall de-gained SCR_A for 1st-Nyq (distinguishing from wide-region
+        # defocused corner blob at x=140.5, y=43.5 cm outside fitted Wall A).
+        s2_dg = s2_sl if g_y_1d is None else (s2_sl / np.maximum(g_y_1d[None, :], 1e-6))
+        s1_dg = s1_sl if g_y_1d is None else (s1_sl / np.maximum(g_y_1d[None, :], 1e-6))
+        mask_ca_nyq = (grid.y_cm >= 90.0) & (grid.y_cm <= 130.0)
+        clut_a_2nd = float(np.sqrt(np.mean(s2_dg[:, mask_ca_nyq] ** 2))) + 1e-18
+        clut_a_1st = float(np.sqrt(np.mean(s1_dg[:, mask_ca_nyq] ** 2))) + 1e-18
+        pk2_dg_on = float(np.max(s2_dg[on_wall_a])) if np.any(on_wall_a) else float(np.max(s2_dg))
+        pk1_dg_on = float(np.max(s1_dg[on_wall_a])) if np.any(on_wall_a) else float(np.max(s1_dg))
+        scr_a_2nd_on_wall = float(20.0 * np.log10(max(pk2_dg_on, 1e-12) / clut_a_2nd))
+        scr_a_1st_on_wall = float(20.0 * np.log10(max(pk1_dg_on, 1e-12) / clut_a_1st))
+        scr_a_1st_on_wall_fixed = float(20.0 * np.log10(max(pk1_dg_on, 1e-12) / clut_a_2nd))
+
+        mask_a_wide = (grid.y_cm >= 25.0) & (grid.y_cm <= 85.0)
+        ix_w1, iy_w1_sub = np.unravel_index(
+            int(np.argmax(s1_dg[:, mask_a_wide])), s1_dg[:, mask_a_wide].shape
+        )
+        pk1_wide_xy = [float(grid.x_cm[ix_w1]), float(grid.y_cm[mask_a_wide][iy_w1_sub])]
+
         x_a_mask = (grid.x_cm >= 25.0) & (grid.x_cm <= 106.0)
         y_a_mask = (grid.y_cm >= 34.0) & (grid.y_cm <= 68.0)
-        v2_a = result_3d.v_cf[np.ix_(x_a_mask, y_a_mask, [iz])]
-        v1_a = result_3d_1st_nyq.v_cf[np.ix_(x_a_mask, y_a_mask, [iz])]
-        pk2_a = float(np.max(v2_a))
-        pk1_a = float(np.max(v1_a))
-        m_2nd = _compute_wall_slice_metrics(result_3d.v_cf[:, :, iz], grid.x_cm, grid.y_cm)
-        m_1st = _compute_wall_slice_metrics(result_3d_1st_nyq.v_cf[:, :, iz], grid.x_cm, grid.y_cm)
+        pk2_box = float(np.max(s2_sl[np.ix_(x_a_mask, y_a_mask)]))
+        pk1_box = float(np.max(s1_sl[np.ix_(x_a_mask, y_a_mask)]))
+
         ablation_nyq = {
-            "peak_a_2nd_nyq": pk2_a,
-            "peak_a_1st_nyq": pk1_a,
-            "peak_a_drop_db": float(20.0 * np.log10(max(pk1_a, 1e-12) / max(pk2_a, 1e-18))),
+            "slice_z_cm": float(grid.z_cm[iz]),
+            "peak_a_2nd_nyq": pk2_on,
+            "peak_a_1st_nyq_on_wall": pk1_on,
+            "peak_a_on_wall_drop_db": float(20.0 * np.log10(max(pk1_on, 1e-12) / max(pk2_on, 1e-18))),
+            "peak_a_1st_nyq_box": pk1_box,
+            "peak_a_drop_db": float(20.0 * np.log10(max(pk1_box, 1e-12) / max(pk2_box, 1e-18))),
+            "peak_a_1st_wide_xy_cm": pk1_wide_xy,
+            "peak_b_2nd_nyq": m_2nd["peak_b"],
+            "peak_b_1st_nyq": m_1st["peak_b"],
+            "peak_b_change_db": float(20.0 * np.log10(max(m_1st["peak_b"], 1e-12) / max(m_2nd["peak_b"], 1e-18))),
             "scr_a_2nd_db": m_2nd["scr_a_db"],
+            "scr_a_2nd_on_wall_db": scr_a_2nd_on_wall,
+            "scr_a_1st_on_wall_db": scr_a_1st_on_wall,
+            "scr_a_1st_on_wall_fixed_clutter_db": scr_a_1st_on_wall_fixed,
             "scr_a_1st_db": m_1st["scr_a_db"],
             "scr_b_2nd_db": m_2nd["scr_b_db"],
             "scr_b_1st_db": m_1st["scr_b_db"],
+            "scr_b_1st_minus_2nd_db": float(m_1st["scr_b_db"] - m_2nd["scr_b_db"]),
         }
 
     return WallAnalysisResult(
@@ -558,15 +671,23 @@ def plot_wall_3d_results(
 
     grid = result_3d.grid
     vol = result_3d.v_cf
-    vol_db = 20.0 * np.log10(np.maximum(vol, 1e-12) / (float(np.max(vol)) + 1e-18))
     x_cm, y_cm, z_cm = grid.x_cm, grid.y_cm, grid.z_cm
+    # V3-O3: Match Problem 2 display convention — normalize on target region y >= 20 cm
+    # and mute near-field antenna coupling dead zone y < 15 cm.
+    y_norm_mask = y_cm >= 20.0
+    y_mute_mask = y_cm < 15.0
+    vol_ref = float(np.max(vol[:, y_norm_mask, :])) if np.any(y_norm_mask) else float(np.max(vol))
+    vol_db = 20.0 * np.log10(np.maximum(vol, 1e-12) / (vol_ref + 1e-18))
+    if np.any(y_mute_mask):
+        vol_db[:, y_mute_mask, :] = -60.0
 
-    # 1. Multi-view slices figure
-    fig, axes = plt.subplots(2, 3, figsize=(16, 10), dpi=200)
-    z_targets = [34.0, 54.5, 74.0]
+    # 1. Multi-view slices figure (dedicated 4th colorbar column prevents subgridspec overlap)
+    fig = plt.figure(figsize=(17.2, 10.4), dpi=200)
+    gs = fig.add_gridspec(2, 4, width_ratios=[1.0, 1.0, 1.0, 0.045], wspace=0.28, hspace=0.28)
+    z_targets = [34.5, 54.5, 74.5]
     for idx_col, z_t in enumerate(z_targets):
         iz = int(np.argmin(np.abs(z_cm - z_t)))
-        ax = axes[0, idx_col]
+        ax = fig.add_subplot(gs[0, idx_col])
         im = ax.imshow(
             vol_db[:, :, iz].T,
             origin="lower",
@@ -594,7 +715,7 @@ def plot_wall_3d_results(
             ax.legend(loc="upper right", fontsize=8, framealpha=0.75)
 
     # Bottom-left: xOy MIP over z
-    ax = axes[1, 0]
+    ax = fig.add_subplot(gs[1, 0])
     mip_xy = np.max(vol_db, axis=2)
     ax.imshow(
         mip_xy.T,
@@ -612,10 +733,33 @@ def plot_wall_3d_results(
     ax.set_ylabel("y (cm)")
     ax.legend(loc="upper right", fontsize=8)
 
-    # Bottom-middle: yOz slice at x = 65 cm (cuts through both Wall A and Wall B)
-    ax = axes[1, 1]
+    # Bottom-middle: Stacked dual yOz slices (V2-O4):
+    #   Top: unoccluded wing x=0.0 cm showing crisp vertical Back Wall B
+    #   Bottom: occluded center x=65.5 cm showing Wall A, cavity multipath, attenuated Wall B & SIMO band
+    sub_gs = gs[1, 1].subgridspec(2, 1, hspace=0.45)
+    ax_yoz_wing = fig.add_subplot(sub_gs[0, 0])
+    ax_yoz_mid = fig.add_subplot(sub_gs[1, 0])
+
+    ix_wing = int(np.argmin(np.abs(x_cm - 0.0)))
+    ax_yoz_wing.imshow(
+        vol_db[ix_wing, :, :].T,
+        origin="lower",
+        aspect="auto",
+        extent=[y_cm[0], y_cm[-1], z_cm[0], z_cm[-1]],
+        cmap="inferno",
+        vmin=-30,
+        vmax=0,
+    )
+    yb_wing = -(analysis.back_wall.a * (float(x_cm[ix_wing]) / 100.0) + analysis.back_wall.c * 0.545 + analysis.back_wall.d_m) / analysis.back_wall.b * 100.0
+    ax_yoz_wing.axvline(yb_wing, color="lime", ls="--", lw=1.3, label=f"无遮挡后墙B ({yb_wing:.0f} cm)")
+    ax_yoz_wing.axhline(40.5, color="w", ls=":", lw=0.9, alpha=0.8)
+    ax_yoz_wing.axhline(65.0, color="w", ls=":", lw=0.9, alpha=0.8, label="SIMO镜面带")
+    ax_yoz_wing.set_title(f"无遮挡翼区纵剖面 yOz (x = {x_cm[ix_wing]:.1f} cm)", fontsize=9.5)
+    ax_yoz_wing.set_ylabel("z (cm)", fontsize=8.5)
+    ax_yoz_wing.legend(loc="lower left", fontsize=6.8, framealpha=0.72)
+
     ix_mid = int(np.argmin(np.abs(x_cm - 65.0)))
-    ax.imshow(
+    ax_yoz_mid.imshow(
         vol_db[ix_mid, :, :].T,
         origin="lower",
         aspect="auto",
@@ -624,12 +768,21 @@ def plot_wall_3d_results(
         vmin=-30,
         vmax=0,
     )
-    ax.set_title(f"纵剖面 yOz (x = {x_cm[ix_mid]:.1f} cm)")
-    ax.set_xlabel("y (cm)")
-    ax.set_ylabel("z (cm)")
+    x_sel_m = float(x_cm[ix_mid]) / 100.0
+    ya_at_x = -(analysis.front_wall.a * x_sel_m + analysis.front_wall.c * 0.545 + analysis.front_wall.d_m) / analysis.front_wall.b * 100.0
+    yb_at_x = -(analysis.back_wall.a * x_sel_m + analysis.back_wall.c * 0.545 + analysis.back_wall.d_m) / analysis.back_wall.b * 100.0
+    ax_yoz_mid.axvline(ya_at_x, color="cyan", ls="--", lw=1.3, label=f"前墙A ({ya_at_x:.0f} cm)")
+    ax_yoz_mid.axvline(yb_at_x, color="lime", ls="--", lw=1.3, label=f"阴影后墙B ({yb_at_x:.0f} cm)")
+    ax_yoz_mid.axvspan(150.0, 174.0, color="yellow", alpha=0.14, label="墙A +114cm馈线虚像")
+    ax_yoz_mid.axhline(40.5, color="w", ls=":", lw=0.9, alpha=0.8)
+    ax_yoz_mid.axhline(65.0, color="w", ls=":", lw=0.9, alpha=0.8)
+    ax_yoz_mid.set_title(f"遮挡中段纵剖面 yOz (x = {x_cm[ix_mid]:.1f} cm)", fontsize=9.5)
+    ax_yoz_mid.set_xlabel("y (cm)")
+    ax_yoz_mid.set_ylabel("z (cm)", fontsize=8.5)
+    ax_yoz_mid.legend(loc="lower left", fontsize=6.6, framealpha=0.72)
 
     # Bottom-right: xOz front MIP over Wall A zone (y in [25, 85] cm)
-    ax = axes[1, 2]
+    ax = fig.add_subplot(gs[1, 2])
     iy_a = (y_cm >= 25.0) & (y_cm <= 85.0)
     mip_xz = np.max(vol_db[:, iy_a, :], axis=1)
     im_last = ax.imshow(
@@ -641,12 +794,16 @@ def plot_wall_3d_results(
         vmin=-30,
         vmax=0,
     )
+    ax.axhline(40.5, color="cyan", ls=":", lw=1.1, alpha=0.85)
+    ax.axhline(65.0, color="cyan", ls=":", lw=1.1, alpha=0.85, label="SIMO镜面带 (z_t+z_r)/2")
     ax.set_title("正视投影 xOz (前墙 A 区域 y∈[25, 85] cm)")
     ax.set_xlabel("x (cm)")
     ax.set_ylabel("z (cm)")
-    cbar = fig.colorbar(im_last, ax=axes.ravel().tolist(), shrink=0.85, pad=0.02)
+    ax.legend(loc="lower right", fontsize=7.5, framealpha=0.72)
+    cax = fig.add_subplot(gs[:, 3])
+    cbar = fig.colorbar(im_last, cax=cax)
     cbar.set_label("归一化三维相干幅度 (dB)")
-    fig.suptitle("问题 3.1：墙体全阵列 3D CF-BP 多视角切片与平面拟合", fontsize=14, fontweight="bold")
+    fig.suptitle("问题 3.1：墙体全阵列 3D CF-BP 多视角切片与平面拟合", fontsize=14, fontweight="bold", y=0.98)
     p1 = out_path / "wall_3d_multiview.png"
     fig.savefig(p1, bbox_inches="tight")
     plt.close(fig)
@@ -697,7 +854,10 @@ def plot_wall_3d_results(
         n_panels = 3 if result_3d_1st_nyq is not None else 2
         fig, axes = plt.subplots(1, n_panels, figsize=(6 * n_panels, 5.2), dpi=200)
         s2d = result_2d_row.v_cf[:, :, 0]
-        s2d_db = 20.0 * np.log10(np.maximum(s2d, 1e-12) / (float(np.max(s2d)) + 1e-18))
+        s2d_ref = float(np.max(s2d[:, y_norm_mask])) if np.any(y_norm_mask) else float(np.max(s2d))
+        s2d_db = 20.0 * np.log10(np.maximum(s2d, 1e-12) / (s2d_ref + 1e-18))
+        if np.any(y_mute_mask):
+            s2d_db[:, y_mute_mask] = -60.0
         s3d_db = vol_db[:, :, iz]
 
         panels = [
@@ -706,7 +866,9 @@ def plot_wall_3d_results(
         ]
         if result_3d_1st_nyq is not None:
             v1 = result_3d_1st_nyq.v_cf[:, :, iz]
-            v1_db = 20.0 * np.log10(np.maximum(v1, 1e-12) / (float(np.max(vol)) + 1e-18))
+            v1_db = 20.0 * np.log10(np.maximum(v1, 1e-12) / (vol_ref + 1e-18))
+            if np.any(y_mute_mask):
+                v1_db[:, y_mute_mask] = -60.0
             panels.append((v1_db, "3D 消融：一区相位假设 (失焦对比)"))
 
         for ax, (img, title) in zip(axes, panels):

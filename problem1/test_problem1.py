@@ -33,6 +33,7 @@ from common import (  # noqa: E402
 )
 from problem1.calibration import (  # noqa: E402
     calibrate_channels,
+    evaluate_calibration_oos,
     evaluate_empty_field_reference,
     make_stratified_split,
 )
@@ -116,6 +117,23 @@ class TestProblem1Synthetic(unittest.TestCase):
         self.assertLess(np.max(np.abs(cal_res["delta_tau_s"] - true_dtau)), 0.025e-9)
         self.assertLess(np.mean(np.abs(cal_res["gain_mean"] - true_gains)), 0.03)
 
+        # Verify held-out OOS calibration evaluator on unseen synthetic plates
+        oos_records = []
+        for d_oos in (0.62, 0.92):
+            r_oos = np.hypot(rho_m, 2.0 * d_oos)
+            tau_oos = tau0_true + r_oos / C_LIGHT
+            tgt_oos = (
+                0.25
+                * (r_oos[ref_ch] / r_oos)[:, None]
+                * H_true
+                * delay_2nd_nyquist(s_ref[None, :], freqs, tau_oos)
+            )
+            oos_records.append(({"name": f"oos_{d_oos}", "distance_m": d_oos}, empty_info["ref_empty_spec"] + tgt_oos))
+        oos_eval = evaluate_calibration_oos(oos_records, cal_res)
+        self.assertLess(oos_eval["total_phase_rms_after_rad"], 0.10)
+        self.assertGreater(oos_eval["coherence_factor_after"], 0.98)
+        self.assertGreater(oos_eval["coherence_factor_after"], oos_eval["coherence_factor_before"])
+
         # Build DW model & test bundle save/load + preprocess_group_signals on unseen test plate
         dw_model = build_direct_wave_model(
             aligned_empty_specs=empty_info["al_per_row_specs"],
@@ -135,6 +153,7 @@ class TestProblem1Synthetic(unittest.TestCase):
             "t_dw_ref_s": cal_res["t_dw_ref_s"],
             "H_hat": cal_res["H_hat"],
             "wiener_filters": cal_res["wiener_filters"],
+            "taper": cal_res["taper"],
             "channel_weights": cal_res["channel_weights"],
             "delta_tau_s": cal_res["delta_tau_s"],
             "gain_mean": cal_res["gain_mean"],
@@ -150,6 +169,8 @@ class TestProblem1Synthetic(unittest.TestCase):
             loaded = load_calibration_bundle(bpath)
             for k in BUNDLE_REQUIRED_KEYS:
                 self.assertIn(k, loaded)
+            self.assertIn("taper", loaded)
+            np.testing.assert_allclose(loaded["taper"], cal_res["taper"])
 
         # Synthesize unseen test plate at d=0.78 m with random launch offset + drifted DW + per-row skew
         d_test = 0.78
@@ -163,10 +184,15 @@ class TestProblem1Synthetic(unittest.TestCase):
         raw_test = irfft_from_pos_freq(test_spec, n=NP)
 
         prep_svd = preprocess_group_signals(raw_test, loaded, dw_mode="svd")
+        self.assertEqual(prep_svd["dw_coeffs"].shape, (63, 1))  # default k_svd=1
+        # Verify cross_scene_dw_only=True preserves target ranging while zeroing far SVD subtraction
+        prep_xscene = preprocess_group_signals(raw_test, loaded, dw_mode="svd", cross_scene_dw_only=True)
+        self.assertEqual(prep_xscene["dw_coeffs"].shape, (63, 1))
         mf_clean = matched_filter_analytic(prep_svd["spec_clean"], freqs=freqs, band=BAND_WORK, upsample=4)
         d_grid = np.linspace(0.35, 1.30, 1901)
         foc = coherent_mirror_focusing(
-            mf_clean, rho_m, loaded["tau0_sys_s"], loaded["channel_weights"], d_grid, upsample=4
+            mf_clean, rho_m, loaded["tau0_sys_s"], loaded["channel_weights"], d_grid,
+            upsample=4, first_significant_peak=True,
         )
         wls = wls_toa_ranging(mf_clean, rho_m, loaded["tau0_sys_s"], loaded["channel_weights"], upsample=4)
         self.assertLess(abs(foc["d_hat_m"] - d_test), 0.005)

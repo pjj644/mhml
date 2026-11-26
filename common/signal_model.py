@@ -71,6 +71,11 @@ def delay_2nd_nyquist(
     if tau_arr.ndim > 0:
         tau_arr = tau_arr[..., np.newaxis]
     phase_factor = np.exp(1j * 2.0 * np.pi * (fs - freqs) * tau_arr)
+    # Preserve real-valued DC (f=0) and Nyquist (f=fs/2) bins under irfft
+    if freqs.size > 0 and freqs[0] == 0.0:
+        phase_factor[..., 0] = 1.0 + 0.0j
+    if freqs.size > 1 and np.isclose(freqs[-1], 0.5 * fs):
+        phase_factor[..., -1] = 1.0 + 0.0j
     return spec_pos * phase_factor
 
 
@@ -88,6 +93,10 @@ def shift_2nd_nyquist(
     if dt_arr.ndim > 0:
         dt_arr = dt_arr[..., np.newaxis]
     phase_factor = np.exp(-1j * 2.0 * np.pi * (fs - freqs) * dt_arr)
+    if freqs.size > 0 and freqs[0] == 0.0:
+        phase_factor[..., 0] = 1.0 + 0.0j
+    if freqs.size > 1 and np.isclose(freqs[-1], 0.5 * fs):
+        phase_factor[..., -1] = 1.0 + 0.0j
     return spec_pos * phase_factor
 
 

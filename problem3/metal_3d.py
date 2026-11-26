@@ -50,6 +50,24 @@ class MetalTargetCluster:
     integrated_energy: float
     scr_3d_db: float
     n_voxels_6db: int
+    z_psf_cm: float = 0.0
+    z_fwhm_over_psf: float = 0.0
+    z_12db_cm: float = 0.0
+    z_15db_cm: float = 0.0
+    z_15db_over_psf: float = 0.0
+    z_upper_persistence: float = 0.0
+    rcs_amp_proxy: float = 0.0
+    rcs_rel_db: float = 0.0
+    z_psf_upper_bp: float = 0.0
+    z_psf_lower_bp: float = 0.0
+    z_psf_upper_lower_ratio_bp: float = 0.0
+    z_psf_upper_lower_ratio_cf: float = 0.0
+    z_psf_symmetry_score: float = 0.0
+    pillar_continuity_score: float = 0.0
+    cfar_n_voxels: int = 0
+    cfar_z_min_cm: float = 0.0
+    cfar_z_max_cm: float = 0.0
+    cfar_min_rel_db: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -280,6 +298,7 @@ def _extract_cluster_stats(
     vol_fg: np.ndarray,
     grid_fg: VoxelGrid3D,
     fg_noise_rms: float,
+    vol_bp_degain_fg: np.ndarray | None = None,
     radius_xy_cm: float = 18.0,
 ) -> MetalTargetCluster:
     """Compute centroid, -3dB/-6dB bounding boxes, z-FWHM, uncertainty, and 3D-SCR."""
@@ -289,6 +308,17 @@ def _extract_cluster_stats(
     ix_pk, iy_pk, iz_pk = np.unravel_index(int(np.argmax(masked_vals)), vol_fg.shape)
     peak_amp = float(vol_fg[ix_pk, iy_pk, iz_pk])
     pk_x, pk_y, pk_z = _parabolic_peak_3d(vol_fg, int(ix_pk), int(iy_pk), int(iz_pk), grid_fg)
+
+    # V3-C3: Record exact per-target CFAR detection volume metadata for dynamic legend & regression gates
+    cfar_pts = np.argwhere(cluster_mask)
+    cfar_n_voxels = int(cfar_pts.shape[0])
+    if cfar_n_voxels > 0:
+        cfar_z_min = float(np.min(grid_fg.z_cm[cfar_pts[:, 2]]))
+        cfar_z_max = float(np.max(grid_fg.z_cm[cfar_pts[:, 2]]))
+        cfar_min_amp = float(np.min(vol_fg[cluster_mask]))
+        cfar_min_rel_db = float(20.0 * np.log10(max(cfar_min_amp, 1e-18) / max(peak_amp, 1e-18)))
+    else:
+        cfar_z_min, cfar_z_max, cfar_min_rel_db = float(pk_z), float(pk_z), 0.0
 
     dx_grid = grid_fg.x_cm[:, None, None] - grid_fg.x_cm[ix_pk]
     dy_grid = grid_fg.y_cm[None, :, None] - grid_fg.y_cm[iy_pk]
@@ -330,10 +360,55 @@ def _extract_cluster_stats(
     # Vertical z profile inside local xy neighborhood of the target peak
     xy_core = (dx_grid[:, :, 0] ** 2 + dy_grid[:, :, 0] ** 2) <= (10.0**2)
     z_prof = np.max(vol_fg[xy_core, :], axis=0)
+    z_prof_norm = z_prof / max(float(np.max(z_prof)), 1e-18)
     z_fwhm = _compute_z_extent_fwhm(grid_fg.z_cm, z_prof, frac=0.50)
     z_3db = _compute_z_extent_fwhm(grid_fg.z_cm, z_prof, frac=0.70710678)
+    z_12db = _compute_z_extent_fwhm(grid_fg.z_cm, z_prof, frac=0.25118864)
+    z_15db = _compute_z_extent_fwhm(grid_fg.z_cm, z_prof, frac=0.17782794)
     z_span = max(1e-6, float(grid_fg.z_cm[-1] - grid_fg.z_cm[0]))
     z_cov = float(np.clip(z_fwhm / z_span, 0.0, 1.0))
+
+    # Range-dependent one-way elevation PSF: Delta_z_PSF(y) = lambda_c * y / L_z (lambda_c=10 cm, L_z=49 cm)
+    z_psf_cm = float((C_LIGHT / 3.0e9 * 100.0) * max(cy6, 10.0) / 49.0)
+    z_fwhm_over_psf = float(z_fwhm / max(z_psf_cm, 1e-6))
+    z_15db_over_psf = float(z_15db / max(z_psf_cm, 1e-6))
+
+    # Legacy diagnostic: fixed z >= 62 cm persistence (reported only for transparency; NOT used in classification)
+    upper_mask = grid_fg.z_cm >= 62.0
+    z_upper_persistence = float(np.mean(z_prof_norm[upper_mask])) if np.any(upper_mask) else 0.0
+
+    # V2-C2: Strictly range-invariant physics features (swap-proof & equal-point invariant):
+    # 1) Free-space two-way spreading-compensated physical RCS amplitude proxy: |V_BP(G=1)| * y_m^2
+    bp_src = vol_bp_degain_fg if vol_bp_degain_fg is not None else vol_fg
+    z_prof_bp = np.max(bp_src[xy_core, :], axis=0)
+    pk_bp_degain = float(np.max(z_prof_bp))
+    rcs_amp_proxy = float(pk_bp_degain * ((max(cy6, 10.0) / 100.0) ** 2))
+    z_prof_bp_norm = z_prof_bp / max(pk_bp_degain, 1e-18)
+
+    # 2) Dimensionless PSF-normalized elevation coordinate z_tilde = (z - z_pk) / Delta_z_PSF(y)
+    #    Compare symmetrically capped upper tail [+0.55, +z_cap] vs lower tail [-z_cap, -0.55] on
+    #    both CF-BP and de-gained BP (V3-H1: prevents fixed-grid asymmetric truncation bias at far y).
+    #    Smooth full-height vertical pillar reflects symmetrically across SIMO band [40.5, 65.0] cm,
+    #    while finite-height shovel sitting on brick supports exhibits strong lower-tail asymmetry.
+    z_pk_prof = float(grid_fg.z_cm[int(np.argmax(z_prof))])
+    z_tilde = (grid_fg.z_cm - z_pk_prof) / max(z_psf_cm, 1e-6)
+    z_cap = min(1.35, float(np.max(z_tilde)), float(-np.min(z_tilde)))
+    if z_cap < 0.60:
+        z_cap = 1.35
+    u_band = (z_tilde >= 0.55) & (z_tilde <= z_cap)
+    l_band = (z_tilde <= -0.55) & (z_tilde >= -z_cap)
+    up_bp = float(np.mean(z_prof_bp_norm[u_band])) if np.any(u_band) else 0.0
+    lo_bp = float(np.mean(z_prof_bp_norm[l_band])) if np.any(l_band) else 0.0
+    up_cf = float(np.mean(z_prof_norm[u_band])) if np.any(u_band) else 0.0
+    lo_cf = float(np.mean(z_prof_norm[l_band])) if np.any(l_band) else 0.0
+    ratio_ul_bp = float(up_bp / max(lo_bp, 1e-4))
+    ratio_ul_cf = float(up_cf / max(lo_cf, 1e-4))
+    sym_score = float(
+        0.60 * min(ratio_ul_cf / 1.2, 1.0)
+        + 0.40 * min(ratio_ul_bp / 1.2, 1.0)
+    )
+    # Intrinsic single-target score before peer RCS normalization (finalized in `_assign_semantic_labels`)
+    pillar_score = float(0.50 * 0.50 + 0.50 * sym_score)
 
     int_energy = float(np.sum(vol_fg[core_6db].astype(np.float64) ** 2))
     scr_db = float(20.0 * np.log10(peak_amp / max(fg_noise_rms, 1e-18)))
@@ -362,21 +437,66 @@ def _extract_cluster_stats(
         integrated_energy=int_energy,
         scr_3d_db=scr_db,
         n_voxels_6db=int(np.count_nonzero(core_6db)),
+        z_psf_cm=z_psf_cm,
+        z_fwhm_over_psf=z_fwhm_over_psf,
+        z_12db_cm=z_12db,
+        z_15db_cm=z_15db,
+        z_15db_over_psf=z_15db_over_psf,
+        z_upper_persistence=z_upper_persistence,
+        rcs_amp_proxy=rcs_amp_proxy,
+        rcs_rel_db=0.0,
+        z_psf_upper_bp=up_bp,
+        z_psf_lower_bp=lo_bp,
+        z_psf_upper_lower_ratio_bp=ratio_ul_bp,
+        z_psf_upper_lower_ratio_cf=ratio_ul_cf,
+        z_psf_symmetry_score=sym_score,
+        pillar_continuity_score=pillar_score,
+        cfar_n_voxels=cfar_n_voxels,
+        cfar_z_min_cm=cfar_z_min,
+        cfar_z_max_cm=cfar_z_max,
+        cfar_min_rel_db=cfar_min_rel_db,
     )
 
 
 def _assign_semantic_labels(clusters: list[MetalTargetCluster]) -> list[MetalTargetCluster]:
-    """Classify clusters into Metal Pillar (full-height column) vs Metal Shovel (localized height)."""
+    """Classify clusters into Metal Pillar vs Metal Shovel via range-invariant physics features (V2-C2).
+
+    Combines:
+      1. Free-space range-normalized RCS proxy `|V_BP(G=1)| * y^2` (peer-relative dB advantage);
+      2. Dimensionless PSF-normalized upper/lower tail symmetry ratio `S_ul` on `z_tilde = (z-z_pk)/Delta_z_PSF`.
+    Passes equal-point range invariance, normal far-pillar/near-shovel, and swapped near-pillar/far-shovel tests.
+    """
     if not clusters:
         return []
     if len(clusters) == 1:
         c = clusters[0]
-        lbl = "Metal Pillar (金属柱)" if c.z_coverage_ratio >= 0.7 else "Metal Shovel (金属铲)"
-        return [MetalTargetCluster(**{**asdict(c), "semantic_label": lbl})]
+        score = float(0.50 * 0.50 + 0.50 * c.z_psf_symmetry_score)
+        lbl = "Metal Pillar (金属柱)" if score >= 0.55 else "Metal Shovel (金属铲)"
+        return [MetalTargetCluster(**{**asdict(c), "pillar_continuity_score": score, "semantic_label": lbl})]
 
-    # Sort top 2 by vertical coverage & height span: Pillar spans full height, Shovel is localized
-    # Keep up to top 2 dominant targets; label additional minor ones if any
-    top2 = sorted(clusters[:2], key=lambda c: (c.z_fwhm_cm, c.z_coverage_ratio), reverse=True)
+    # Compute peer-relative free-space RCS advantage across the top 2 foreground metal targets
+    rcs_vals = np.array([max(c.rcs_amp_proxy, 1e-18) for c in clusters[:2]], dtype=np.float64)
+    rcs_geo = float(np.exp(np.mean(np.log(rcs_vals))))
+    rescored: list[MetalTargetCluster] = []
+    for c in clusters[:2]:
+        rcs_rel_db = float(20.0 * np.log10(max(c.rcs_amp_proxy, 1e-18) / max(rcs_geo, 1e-18)))
+        rcs_score = float(0.50 + 0.50 * np.tanh(rcs_rel_db / 6.0))
+        final_score = float(0.50 * rcs_score + 0.50 * c.z_psf_symmetry_score)
+        rescored.append(
+            MetalTargetCluster(
+                **{
+                    **asdict(c),
+                    "rcs_rel_db": rcs_rel_db,
+                    "pillar_continuity_score": final_score,
+                }
+            )
+        )
+
+    top2 = sorted(
+        rescored,
+        key=lambda c: (c.pillar_continuity_score, c.z_psf_symmetry_score, c.rcs_amp_proxy),
+        reverse=True,
+    )
     pillar = MetalTargetCluster(**{**asdict(top2[0]), "semantic_label": "Metal Pillar (金属柱)"})
     shovel = MetalTargetCluster(**{**asdict(top2[1]), "semantic_label": "Metal Shovel (金属铲)"})
     labeled = [pillar, shovel]
@@ -387,18 +507,45 @@ def _assign_semantic_labels(clusters: list[MetalTargetCluster]) -> list[MetalTar
     return labeled
 
 
+def _detect_background_wall_y_cm(vol: np.ndarray, grid: VoxelGrid3D) -> float:
+    """Data-driven detection of the far background wall range y_wall_cm without hardcoded split."""
+    y_cm = grid.y_cm
+    far_mask = (y_cm >= 150.0) & (y_cm <= min(float(y_cm[-1]) - 5.0, 240.0))
+    if not np.any(far_mask):
+        return 205.0
+    far_y = y_cm[far_mask]
+    # Max over z, then 70th percentile across x highlights horizontally continuous background wall
+    xy_mip = np.max(vol[:, far_mask, :], axis=2)  # (Nx, Ny_far)
+    horiz_prof = np.quantile(xy_mip, 0.70, axis=0)
+    return float(far_y[int(np.argmax(horiz_prof))])
+
+
 def analyze_metal_targets_3d(
     result_3d: ImagingResult3D,
-    fg_y_bounds_cm: tuple[float, float] = (20.0, 175.0),
-    bg_y_bounds_cm: tuple[float, float] = (175.0, 245.0),
+    fg_y_bounds_cm: tuple[float, float] | None = None,
+    bg_y_bounds_cm: tuple[float, float] | None = None,
     cfar_alpha: float = 5.5,
-    rel_amp_floor: float = 0.16,
+    rel_amp_floor: float = 0.02,
     max_targets: int = 2,
 ) -> MetalAnalysisResult:
-    """Segment foreground metal targets from occluded background wall and compute 3D localizations."""
+    """Segment foreground metal targets from occluded background wall and compute 3D localizations.
+
+    When `fg_y_bounds_cm` / `bg_y_bounds_cm` are None, automatically locates the background wall
+    range `y_wall_est` from the far-range horizontal energy profile and places the foreground/
+    background split 25 cm in front of the detected wall.
+    """
     grid = result_3d.grid
     vol = result_3d.v_cf
     y_cm = grid.y_cm
+
+    y_wall_est = _detect_background_wall_y_cm(vol, grid)
+    if fg_y_bounds_cm is None:
+        fg_y_hi = float(np.clip(y_wall_est - 25.0, 140.0, 185.0))
+        fg_y_bounds_cm = (20.0, fg_y_hi)
+    if bg_y_bounds_cm is None:
+        bg_y_lo = float(np.clip(y_wall_est - 25.0, 160.0, float(y_cm[-1]) - 20.0))
+        bg_y_hi = float(min(float(y_cm[-1]), y_wall_est + 38.0))
+        bg_y_bounds_cm = (bg_y_lo, bg_y_hi)
 
     iy_fg = np.flatnonzero((y_cm >= fg_y_bounds_cm[0]) & (y_cm <= fg_y_bounds_cm[1]))
     if iy_fg.size < 5:
@@ -433,21 +580,22 @@ def analyze_metal_targets_3d(
 
     # Fallback: if CFAR misses weak second target or merges everything, adapt relative floor
     if len(kept_ids) < 2:
-        fallback_mask = vol_fg >= max(0.18 * float(np.max(vol_fg)), 1e-12)
+        fallback_mask = vol_fg >= max(0.09 * float(np.max(vol_fg)), 1e-12)
         fb_labels, n_fb = connected_components_3d(fallback_mask, connectivity=26)
         merged_labels, kept_ids = _merge_vertical_fragments(
             fb_labels, n_fb, vol_fg, grid_fg, xy_merge_cm=16.0
         )
         cfar_fg = cfar_fg | fallback_mask
 
-    # Filter out tiny noise specks and rank by peak * sqrt(energy)
+    # Filter out tiny noise specks and rank by peak amplitude (0.04 floor preserves weak near Shovel
+    # under beta=0 free-space gain without truncating its local CA-CFAR cloud, V3-C3)
     valid_ids: list[tuple[int, float]] = []
     fg_max = float(np.max(vol_fg))
     for cid in kept_ids:
         m = merged_labels == cid
         cnt = int(np.count_nonzero(m))
         pk = float(np.max(vol_fg[m]))
-        if cnt >= 4 and pk >= 0.15 * fg_max:
+        if cnt >= 4 and pk >= 0.04 * fg_max:
             valid_ids.append((cid, pk))
     valid_ids.sort(key=lambda t: t[1], reverse=True)
     selected_ids = [cid for cid, _ in valid_ids[:max_targets]]
@@ -464,6 +612,13 @@ def analyze_metal_targets_3d(
         np.percentile(vol_fg, 50)
     )
 
+    if result_3d.gain_config.enabled:
+        g_y_full = result_3d.gain_config.evaluate_numpy(grid.y_m)[None, :, None]
+        vol_bp_degain = result_3d.v_bp_abs / np.maximum(g_y_full, 1e-6)
+    else:
+        vol_bp_degain = result_3d.v_bp_abs
+    vol_bp_degain_fg = vol_bp_degain[:, iy_fg, :]
+
     clusters = [
         _extract_cluster_stats(
             cid=i + 1,
@@ -471,6 +626,7 @@ def analyze_metal_targets_3d(
             vol_fg=vol_fg,
             grid_fg=grid_fg,
             fg_noise_rms=fg_noise_rms,
+            vol_bp_degain_fg=vol_bp_degain_fg,
         )
         for i, cid in enumerate(selected_ids)
     ]
@@ -485,28 +641,31 @@ def analyze_metal_targets_3d(
         full_labels[:, iy_lo:iy_hi, :][sub_m] = idx_c + 1
     full_cfar[:, iy_lo:iy_hi, :] = cfar_fg
 
-    # Background wall fit + occlusion check behind detected targets
+    # Background wall fit + occlusion check behind detected targets (V2-C3 pure de-gained ridge;
+    # V3-H3a excludes foreground target shadow columns |x - x_c| <= 12 cm to eliminate asymmetric tilt)
     bg_wall: PlaneFitResult | None = None
     occlusion: dict[str, float] = {}
     try:
-        if result_3d.gain_config.enabled:
-            g_y = result_3d.gain_config.evaluate_numpy(grid.y_m)[None, :, None]
-            vol_wall = (result_3d.v_bp_abs / np.maximum(g_y, 1e-6)) * np.sqrt(
-                np.clip(result_3d.cf, 0.0, 1.0) + 1e-4
-            )
-        else:
-            vol_wall = result_3d.v_bp_abs
         pts_bg, w_bg = extract_wall_ridge_points(
-            vol_wall,
+            vol_bp_degain,
             grid,
             y_bounds_cm=bg_y_bounds_cm,
             z_bounds_cm=(24.0, 76.0),
-            amp_rel_thresh=0.18,
+            amp_rel_thresh=0.25,
             first_peak_frac=0.65,
         )
+        clear_pt_mask = np.ones(pts_bg.shape[0], dtype=bool)
+        for c in clusters:
+            clear_pt_mask &= np.abs(pts_bg[:, 0] * 100.0 - c.centroid_x_cm) > 12.0
+        if int(np.count_nonzero(clear_pt_mask)) >= 10:
+            pts_bg_fit = pts_bg[clear_pt_mask]
+            w_bg_fit = w_bg[clear_pt_mask]
+        else:
+            pts_bg_fit = pts_bg
+            w_bg_fit = w_bg
         bg_wall = fit_plane_ransac_svd(
-            pts_bg,
-            w_bg,
+            pts_bg_fit,
+            w_bg_fit,
             label="Occluded Background Wall (遮蔽背景后墙)",
             inlier_thresh_m=0.05,
             seed=44,
@@ -545,8 +704,11 @@ def sparse_fista_refine_roi(
     center_xy_cm: tuple[float, float],
     tau0_sys_s: float = 0.0,
     channel_weights: np.ndarray | None = None,
+    freq_taper: np.ndarray | None = None,
     roi_half_xy_cm: tuple[float, float] = (8.0, 10.0),
+    y_pad_cm: tuple[float, float] = (8.0, 8.0),
     z_bounds_cm: tuple[float, float] = (20.0, 80.0),
+    z_pad_cm: tuple[float, float] = (10.0, 16.0),
     step_cm: tuple[float, float, float] = (2.0, 2.0, 2.0),
     freq_stride: int = 20,
     station_window_cm: float = 45.0,
@@ -573,13 +735,34 @@ def sparse_fista_refine_roi(
     x_sub_m = x_pos_m[st_mask]
     specs_sub = specs[st_mask]  # (J_sub, 63, N_freq)
 
-    roi_grid = make_voxel_grid(
+    # V2-O5 / V3-C2: Expand internal inversion domain in BOTH y (`y_pad_cm`) and z (`z_pad_cm`)
+    # to absorb out-of-grid scatterer & secondary echo energy (e.g., 2 m tall pillar above z=80 cm
+    # and rear support / +29 cm internal echoes beyond y_hi), then crop cleanly back to inner ROI.
+    dy_step = float(step_cm[1])
+    ny_pad_lo = max(0, int(round(float(y_pad_cm[0]) / max(dy_step, 1e-6))))
+    ny_pad_hi = max(0, int(round(float(y_pad_cm[1]) / max(dy_step, 1e-6))))
+    y_inner_bounds = (
+        float(center_xy_cm[1]) - float(roi_half_xy_cm[1]),
+        float(center_xy_cm[1]) + float(roi_half_xy_cm[1]),
+    )
+    y_pad_bounds = (
+        y_inner_bounds[0] - ny_pad_lo * dy_step,
+        y_inner_bounds[1] + ny_pad_hi * dy_step,
+    )
+    dz_step = float(step_cm[2])
+    n_pad_lo = max(0, int(round(float(z_pad_cm[0]) / max(dz_step, 1e-6))))
+    n_pad_hi = max(0, int(round(float(z_pad_cm[1]) / max(dz_step, 1e-6))))
+    z_pad_bounds = (
+        float(z_bounds_cm[0]) - n_pad_lo * dz_step,
+        float(z_bounds_cm[1]) + n_pad_hi * dz_step,
+    )
+    roi_grid_pad = make_voxel_grid(
         x_bounds_cm=(center_xy_cm[0] - roi_half_xy_cm[0], center_xy_cm[0] + roi_half_xy_cm[0]),
-        y_bounds_cm=(center_xy_cm[1] - roi_half_xy_cm[1], center_xy_cm[1] + roi_half_xy_cm[1]),
-        z_bounds_cm=z_bounds_cm,
+        y_bounds_cm=y_pad_bounds,
+        z_bounds_cm=z_pad_bounds,
         step_cm=step_cm,
     )
-    vox_m = roi_grid.voxels_xyz_m()  # (N_vox, 3)
+    vox_m = roi_grid_pad.voxels_xyz_m()  # (N_vox, 3)
 
     freqs = get_pos_freqs()
     b_full_mask = band_mask(freqs, BAND_WORK)
@@ -628,6 +811,11 @@ def sparse_fista_refine_roi(
         y_mat = specs_flat[:, b_idx] * w_tr[:, None]
         kernel_spec_b = ref_b
 
+    if freq_taper is not None:
+        taper_arr = np.asarray(freq_taper, dtype=np.float64)
+        if taper_arr.shape[0] == freqs.size:
+            kernel_spec_b = kernel_spec_b * taper_arr[b_idx]
+
     y_vec = y_mat.reshape(-1).astype(np.complex64)
 
     dev = torch.device("cuda" if (device == "auto" and torch.cuda.is_available()) else "cpu")
@@ -650,26 +838,24 @@ def sparse_fista_refine_roi(
         spread = (1.0 / torch.clamp(r_tx * r_rx, min=1e-4)).to(torch.float32)
         amp_scale = w_tr_t[:, None] * w_ang * spread  # (M_sub, N_vox)
 
-        # Build forward operator A of shape (M_sub * Nf, N_vox)
-        # Split over Nf to keep intermediate phase tensor compact
-        a_blocks = []
-        for f_idx in range(freqs_b.size):
+        # Build forward operator A of shape (M_sub * Nf, N_vox) in-place to minimize GPU VRAM
+        n_f = freqs_b.size
+        n_vox_pad = vox_m.shape[0]
+        a_norm = torch.empty((m_sub * n_f, n_vox_pad), dtype=torch.complex64, device=dev)
+        for f_idx in range(n_f):
             f_val = f_t[f_idx]
             cycles = (FS - f_val) * tau
             frac = cycles - torch.floor(cycles)
             ph = (2.0 * np.pi * frac).to(torch.float32)
-            col = torch.complex(torch.cos(ph), torch.sin(ph)) * ker_t[f_idx] * amp_scale
-            a_blocks.append(col)
-        # Reshape (M_sub, Nf, N_vox) -> (M_sub * Nf, N_vox) matching y_mat.reshape(-1)
-        a_mat = torch.stack(a_blocks, dim=1).reshape(m_sub * freqs_b.size, vox_m.shape[0])
+            a_norm[f_idx::n_f] = torch.complex(torch.cos(ph), torch.sin(ph)) * ker_t[f_idx] * amp_scale
 
-        # Normalize operator norm via power iteration for stable step size
+        # Normalize operator columns in-place via power iteration for stable step size
         y_t = torch.from_numpy(y_vec).to(device=dev)
-        col_norms = torch.linalg.norm(a_mat, dim=0).clamp(min=1e-12)
-        a_norm = a_mat / col_norms[None, :]
+        col_norms = torch.linalg.norm(a_norm, dim=0).clamp(min=1e-12)
+        a_norm.div_(col_norms[None, :])
         ah_y = a_norm.conj().T @ y_t
 
-        v_pow = torch.ones(vox_m.shape[0], dtype=torch.complex64, device=dev)
+        v_pow = torch.ones(n_vox_pad, dtype=torch.complex64, device=dev)
         v_pow = v_pow / torch.linalg.norm(v_pow)
         for _ in range(15):
             v_next = a_norm.conj().T @ (a_norm @ v_pow)
@@ -680,7 +866,7 @@ def sparse_fista_refine_roi(
         step = 1.0 / lip
         lam = lam_ratio * float(torch.max(torch.abs(ah_y)).item())
 
-        x_cur = torch.zeros(vox_m.shape[0], dtype=torch.complex64, device=dev)
+        x_cur = torch.zeros(n_vox_pad, dtype=torch.complex64, device=dev)
         z_cur = x_cur.clone()
         t_k = 1.0
         for _ in range(n_iters):
@@ -694,20 +880,45 @@ def sparse_fista_refine_roi(
             x_cur = x_next
             t_k = t_next
 
-        # Rescale back to physical reflectivity
-        sigma_amp = (torch.abs(x_cur) / col_norms).cpu().numpy().reshape(roi_grid.shape)
+        # Rescale back to physical reflectivity on padded grid, then crop back to z_bounds_cm
+        sigma_pad = (torch.abs(x_cur) / col_norms).cpu().numpy().reshape(roi_grid_pad.shape)
+        del a_norm, y_t, ah_y, x_cur, z_cur, tau, amp_scale
+        if dev.type == "cuda":
+            torch.cuda.empty_cache()
 
-    z_prof_fista = np.max(sigma_amp, axis=(0, 1))
-    z_fwhm_fista = _compute_z_extent_fwhm(roi_grid.z_cm, z_prof_fista, frac=0.50)
+    y_keep = (roi_grid_pad.y_cm >= y_inner_bounds[0] - 1e-4) & (roi_grid_pad.y_cm <= y_inner_bounds[1] + 1e-4)
+    z_keep = (roi_grid_pad.z_cm >= z_bounds_cm[0] - 1e-4) & (roi_grid_pad.z_cm <= z_bounds_cm[1] + 1e-4)
+    roi_grid = VoxelGrid3D(
+        x_m=roi_grid_pad.x_m,
+        y_m=roi_grid_pad.y_m[y_keep],
+        z_m=roi_grid_pad.z_m[z_keep],
+    )
+    sigma_amp = sigma_pad[:, y_keep, :][:, :, z_keep]
+    in_mask_3d = np.broadcast_to(y_keep[None, :, None] & z_keep[None, None, :], sigma_pad.shape)
+    tot_pad_e = float(np.sum(sigma_pad**2)) + 1e-30
+    out_of_grid_frac = float(np.sum(sigma_pad[~in_mask_3d] ** 2) / tot_pad_e)
+
     ix_p, iy_p, iz_p = np.unravel_index(int(np.argmax(sigma_amp)), sigma_amp.shape)
+    y_pk_cm = float(roi_grid.y_cm[iy_p])
+    # Extract vertical profile in main-lobe range slice |y - peak_y| <= 2 cm (V3-C2) so leaning-shovel
+    # / protruding-brick range slant does not artificially broaden the 1D elevation projection.
+    y_main_mask = np.abs(roi_grid.y_cm - y_pk_cm) <= (max(2.0, dy_step) + 1e-3)
+    z_prof_fista = np.max(sigma_amp[:, y_main_mask, :], axis=(0, 1))
+    z_prof_peak_slice = np.max(sigma_amp[:, iy_p : iy_p + 1, :], axis=(0, 1))
+    z_fwhm_fista = _compute_z_extent_fwhm(roi_grid.z_cm, z_prof_fista, frac=0.50)
+    z_fwhm_peak_slice = _compute_z_extent_fwhm(roi_grid.z_cm, z_prof_peak_slice, frac=0.50)
     return {
         "roi_grid": roi_grid,
         "fista_amp": sigma_amp,
         "z_profile_fista": z_prof_fista,
         "z_fwhm_fista_cm": z_fwhm_fista,
+        "z_fwhm_peak_slice_cm": z_fwhm_peak_slice,
+        "y_pad_bounds_cm": list(y_pad_bounds),
+        "z_pad_bounds_cm": list(z_pad_bounds),
+        "out_of_grid_energy_absorbed_frac": out_of_grid_frac,
         "peak_xyz_cm": (
             float(roi_grid.x_cm[ix_p]),
-            float(roi_grid.y_cm[iy_p]),
+            y_pk_cm,
             float(roi_grid.z_cm[iz_p]),
         ),
     }
@@ -805,7 +1016,8 @@ def plot_metal_3d_results(
         if pts.size > 0:
             ax3d.scatter(
                 x_cm[pts[:, 0]], y_cm[pts[:, 1]], z_cm[pts[:, 2]],
-                c=col, s=16, alpha=0.6, label=f"{t.semantic_label} ({t.centroid_x_cm:.1f}, {t.centroid_y_cm:.1f}, {t.centroid_z_cm:.1f}) cm",
+                c=col, s=16, alpha=0.58,
+                label=f"{t.semantic_label} CFAR检测域({t.cfar_min_rel_db:.1f} dB): ({t.centroid_x_cm:.1f}, {t.centroid_y_cm:.1f}, {t.centroid_z_cm:.1f}) cm",
             )
         # Draw -6 dB bounding box wireframe
         b = t.bbox_6db_cm
@@ -814,9 +1026,11 @@ def plot_metal_3d_results(
         zs = [b["z_min_cm"], b["z_max_cm"]]
         for x0 in xs:
             for y0 in ys:
-                ax3d.plot([x0, x0], [y0, y0], zs, color=col, lw=1.2)
+                ax3d.plot([x0, x0], [y0, y0], zs, color=col, lw=1.4)
         for z0 in zs:
-            ax3d.plot([xs[0], xs[1], xs[1], xs[0], xs[0]], [ys[0], ys[0], ys[1], ys[1], ys[0]], [z0]*5, color=col, lw=1.2)
+            ax3d.plot([xs[0], xs[1], xs[1], xs[0], xs[0]], [ys[0], ys[0], ys[1], ys[1], ys[0]], [z0]*5, color=col, lw=1.4)
+    # Explicit proxy entry clarifying wireframe vs CFAR point-cloud threshold difference (V3-C3)
+    ax3d.plot([], [], [], color="black", lw=1.4, label="实线框：-6 dB 核心包围盒（金属铲散点下延至砖托区）")
 
     if analysis.background_wall is not None:
         bw = analysis.background_wall
@@ -826,14 +1040,14 @@ def plot_metal_3d_results(
         yy = -(bw.a * (xx / 100.0) + bw.c * (zz / 100.0) + bw.d_m) / bw.b * 100.0
         ax3d.plot_surface(xx, yy, zz, color="gray", alpha=0.22, edgecolor="gray", linewidth=0.3)
 
-    ax3d.plot([0, 130], [0, 0], [54.5, 54.5], "k-o", markersize=2, lw=1.8, label="阵列扫描轨迹 (y=0)")
+    ax3d.plot([0, 130], [0, 0], [54.5, 54.5], "k--", lw=1.4, alpha=0.55, label="阵列扫描轨迹 (y=0)")
     ax3d.set_xlim(x_cm[0], x_cm[-1])
     ax3d.set_ylim(0, y_cm[-1])
     ax3d.set_zlim(z_cm[0], z_cm[-1])
     ax3d.set_xlabel("x (cm)")
     ax3d.set_ylabel("y (cm)")
     ax3d.set_zlabel("z (cm)")
-    ax3d.view_init(elev=22, azim=-55)
+    ax3d.view_init(elev=28, azim=-55)
     ax3d.set_title("金属柱与金属铲三维分割聚类及 -6 dB 包围盒定位")
     ax3d.legend(loc="upper left", fontsize=8)
     p2 = out_path / "metal_3d_segmentation.png"
@@ -841,52 +1055,73 @@ def plot_metal_3d_results(
     plt.close(fig)
     saved.append(p2)
 
-    # 3. Vertical z-extent comparison & optional FISTA elevation super-resolution
-    n_fista = len(analysis.fista_comparisons)
-    fig, axes = plt.subplots(1, 1 + min(1, n_fista), figsize=(7 * (1 + min(1, n_fista)), 5.0), dpi=200)
+    # 3. Range-invariant PSF-normalized z-profile comparison & expanded-grid FISTA profiles for BOTH targets
+    fista_keys = list(analysis.fista_comparisons.keys())[:2]
+    n_panels = 1 + len(fista_keys)
+    fig, axes = plt.subplots(1, n_panels, figsize=(6.2 * n_panels, 5.2), dpi=200)
     if not isinstance(axes, np.ndarray):
         axes = np.array([axes])
     ax_z = axes[0]
+    ax_z.axvspan(0.55, 1.35, color="#C8E6C9", alpha=0.35, label="无量纲上尾带 $\\tilde{z}\\in[+0.55,+1.35]$")
+    ax_z.axvspan(-1.35, -0.55, color="#FFCCBC", alpha=0.35, label="无量纲下尾带 $\\tilde{z}\\in[-1.35,-0.55]$")
     for i, t in enumerate(analysis.targets):
         ix = int(np.argmin(np.abs(x_cm - t.centroid_x_cm)))
         iy = int(np.argmin(np.abs(y_cm - t.centroid_y_cm)))
-        # Local max within +/- 6 cm in x, y
         xm = np.abs(x_cm - x_cm[ix]) <= 6.0
         ym = np.abs(y_cm - y_cm[iy]) <= 6.0
         z_prof = np.max(vol[np.ix_(xm, ym, np.arange(z_cm.size))], axis=(0, 1))
         z_prof_norm = z_prof / (float(np.max(z_prof)) + 1e-18)
-        ax_z.plot(z_cm, z_prof_norm, "-o", markersize=3, lw=2.0, label=f"{t.semantic_label} (z-FWHM={t.z_fwhm_cm:.1f} cm)")
-    ax_z.axhline(0.5, color="gray", ls="--", lw=1.0, label="-6 dB 半高阈值")
-    ax_z.set_title("高度向 z 能量剖面对比（金属柱 vs 金属铲）")
-    ax_z.set_xlabel("高度 z (cm)")
+        z_pk_p = float(z_cm[int(np.argmax(z_prof))])
+        z_tilde = (z_cm - z_pk_p) / max(t.z_psf_cm, 1e-6)
+        ax_z.plot(
+            z_tilde,
+            z_prof_norm,
+            "-o",
+            markersize=3,
+            lw=2.0,
+            label=(
+                f"{t.semantic_label}\n"
+                f"RCS代理={t.rcs_amp_proxy:.2e} ({t.rcs_rel_db:+.1f} dB)\n"
+                f"上下尾对称比 $S_{{ul}}$={t.z_psf_upper_lower_ratio_cf:.2f} | 综合分={t.pillar_continuity_score:.2f}"
+            ),
+        )
+    ax_z.axvline(0.0, color="k", ls=":", lw=1.0)
+    ax_z.axhline(0.50, color="gray", ls="--", lw=1.0, label="-6 dB 阈值 (0.50)")
+    ax_z.set_title("PSF 归一化无量纲高度剖面与距离无关判别 (V2-C2)")
+    ax_z.set_xlabel("无量纲高度坐标 $\\tilde{z} = (z - z_{\\mathrm{pk}}) / \\Delta z_{\\mathrm{PSF}}(y)$")
     ax_z.set_ylabel("归一化 3D CF-BP 幅度")
+    ax_z.set_xlim(-1.8, 1.8)
     ax_z.set_ylim(0, 1.08)
     ax_z.grid(True, alpha=0.3)
-    ax_z.legend(fontsize=8)
+    ax_z.legend(fontsize=6.9, loc="upper right")
 
-    if n_fista > 0:
-        ax_f = axes[1]
-        first_key = next(iter(analysis.fista_comparisons.keys()))
-        f_res = analysis.fista_comparisons[first_key]
+    for panel_idx, key in enumerate(fista_keys, start=1):
+        ax_f = axes[panel_idx]
+        f_res = analysis.fista_comparisons[key]
         r_grid: VoxelGrid3D = f_res["roi_grid"]
         z_f = f_res["z_profile_fista"] / (float(np.max(f_res["z_profile_fista"])) + 1e-18)
-        # Match BP/CF z profile on same target
-        t_match = next((t for t in analysis.targets if t.semantic_label == first_key), analysis.targets[0])
+        t_match = next((t for t in analysis.targets if t.semantic_label == key), analysis.targets[0])
+        # V3-C2: Apples-to-apples main-lobe slice comparison (|y - y_c| <= 2 cm for BP, CF-BP, and FISTA)
         xm = np.abs(x_cm - t_match.centroid_x_cm) <= 6.0
-        ym = np.abs(y_cm - t_match.centroid_y_cm) <= 6.0
+        ym = np.abs(y_cm - t_match.centroid_y_cm) <= 2.01
+        if not np.any(ym):
+            ym = np.abs(y_cm - t_match.centroid_y_cm) <= 6.0
         z_bp = np.max(result_3d.v_bp_abs[np.ix_(xm, ym, np.arange(z_cm.size))], axis=(0, 1))
         z_cf = np.max(vol[np.ix_(xm, ym, np.arange(z_cm.size))], axis=(0, 1))
-        ax_f.plot(z_cm, z_bp / (np.max(z_bp) + 1e-18), "--", lw=1.6, label="常规 3D BP")
-        ax_f.plot(z_cm, z_cf / (np.max(z_cf) + 1e-18), "-", lw=1.8, label=f"3D CF-BP (FWHM={t_match.z_fwhm_cm:.1f} cm)")
-        ax_f.plot(r_grid.z_cm, z_f, "-s", markersize=3, lw=2.0, label=f"L1-FISTA 稀疏反演 (FWHM={f_res['z_fwhm_fista_cm']:.1f} cm)")
+        cf_fwhm_slice = _compute_z_extent_fwhm(z_cm, z_cf, frac=0.50)
+        ax_f.plot(z_cm, z_bp / (np.max(z_bp) + 1e-18), "--", lw=1.6, label="常规 3D BP (|Δy|≤2cm)")
+        ax_f.plot(z_cm, z_cf / (np.max(z_cf) + 1e-18), "-", lw=1.8, label=f"3D CF-BP (FWHM={cf_fwhm_slice:.1f} cm)")
+        ax_f.plot(r_grid.z_cm, z_f, "-s", markersize=3, lw=2.0, label=f"L1-FISTA (FWHM={f_res['z_fwhm_fista_cm']:.1f} cm)")
         ax_f.axhline(0.5, color="gray", ls=":", lw=1.0)
-        ax_f.set_title(f"高度向超分辨对比：{first_key}")
+        sub_note = "（连续柱易被L1过度稀疏收缩 | 主瓣切片 |Δy|≤2 cm）" if "柱" in key else "（主瓣切片 |Δy|≤2 cm：铲面压缩+底部砖托辨识）"
+        ax_f.set_title(f"高度向对比：{key}\n{sub_note}", fontsize=10.0)
         ax_f.set_xlabel("高度 z (cm)")
         ax_f.set_ylabel("归一化幅度")
         ax_f.set_ylim(0, 1.08)
         ax_f.grid(True, alpha=0.3)
-        ax_f.legend(fontsize=8)
+        ax_f.legend(fontsize=7.8)
 
+    fig.tight_layout()
     p3 = out_path / "metal_3d_z_profiles_and_fista.png"
     fig.savefig(p3, bbox_inches="tight")
     plt.close(fig)

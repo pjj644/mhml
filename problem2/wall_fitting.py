@@ -34,7 +34,7 @@ class WallLineFit:
 
 @dataclass
 class DielectricAnalysisResult:
-    """Through-wall shadow attenuation, apparent range delay, and effective permittivity estimate."""
+    """Through-wall shadow attenuation, apparent range delay, and effective permittivity diagnostics."""
 
     y_b_unoccluded_cm: float
     y_b_occluded_cm: float
@@ -47,6 +47,18 @@ class DielectricAnalysisResult:
     wall_b_x_cm: np.ndarray
     wall_b_y_profile_cm: np.ndarray
     wall_b_amp_profile: np.ndarray
+    occluded_x_range_cm: tuple[float, float] = (30.0, 95.0)
+    y_b_search_cm: tuple[float, float] = (188.0, 238.0)
+    y_b_occluded_iqr_cm: float = 0.0
+    clamped_fraction_occ: float = 0.0
+    clamped_fraction_left: float = 0.0
+    clamped_fraction_right: float = 0.0
+    left_half_shift_cm: float = 0.0
+    right_half_shift_cm: float = 0.0
+    left_half_shadow_db: float = 0.0
+    right_half_shadow_db: float = 0.0
+    left_half_eps_r_snell: float = 1.0
+    dielectric_identifiable_full_zone: bool = False
 
 
 def _parabolic_peak(col: np.ndarray, y_vals: np.ndarray, idx: int) -> tuple[float, float]:
@@ -317,16 +329,16 @@ def analyze_through_wall_dielectric(
     y_cm: np.ndarray,
     wall_a_angle_deg: float = 13.204,
     d_a_cm: float = 10.5,
-    y_b_search_cm: tuple[float, float] = (198.0, 236.0),
+    y_b_search_cm: tuple[float, float] = (188.0, 238.0),
     unoccluded_x_ranges: tuple[tuple[float, float], tuple[float, float]] = ((-15.0, 15.0), (115.0, 135.0)),
-    occluded_x_range: tuple[float, float] = (30.0, 65.0),
+    occluded_x_range: tuple[float, float] = (30.0, 95.0),
 ) -> DielectricAnalysisResult:
-    """Quantify Back Wall B shadow attenuation, apparent range delay, and effective permittivity.
+    """Quantify Back Wall B shadow attenuation, apparent range shift, and permittivity diagnostics.
 
-    Behind Wall A (x in [25, 106] cm), radar waves pass twice through brick wall A
-    of thickness `d_a_cm = 10.5 cm`, causing amplitude drop and apparent backward shift:
-      Delta_y_app ~ (sqrt(eps_r) - 1) * d_A / cos(theta)   (1st-order)
-      Delta_y_app = d_A * (sqrt(eps_r - sin^2(theta)) - cos(theta))   (Snell exact)
+    Uses the FULL geometric shadow span `occluded_x_range` (default `[30, 95]` cm, or derived from
+    fitted Wall A endpoints) and a wide unclipped search window `y_b_search_cm=(188, 238)` cm so
+    ridge peaks are never pinned at search bounds. Also reports left-half vs right-half shadow
+    statistics to diagnose diffraction/multipath competition behind the finite tilted Wall A.
     """
     img = np.abs(np.asarray(img_mag, dtype=np.float64))
     y_mask = (y_cm >= y_b_search_cm[0]) & (y_cm <= y_b_search_cm[1])
@@ -347,13 +359,18 @@ def analyze_through_wall_dielectric(
     )
     occ_mask = (x_cm >= occluded_x_range[0]) & (x_cm <= occluded_x_range[1])
 
-    # Amplitude-weighted median/mean over unoccluded vs occluded bands
     y_unocc = float(np.median(y_prof[unocc_mask]))
-    y_occ = float(np.median(y_prof[occ_mask]))
+    y_occ_vals = y_prof[occ_mask]
+    y_occ = float(np.median(y_occ_vals))
+    y_occ_iqr = float(np.percentile(y_occ_vals, 75) - np.percentile(y_occ_vals, 25)) if y_occ_vals.size else 0.0
     amp_unocc = float(np.mean(a_prof[unocc_mask]))
     amp_occ = float(np.mean(a_prof[occ_mask]))
 
-    delta_y_cm = max(0.0, y_occ - y_unocc)
+    clamped_mask = (y_occ_vals <= y_b_search_cm[0] + 0.5) | (y_occ_vals >= y_b_search_cm[1] - 0.5)
+    clamped_frac = float(np.mean(clamped_mask)) if y_occ_vals.size else 0.0
+
+    signed_shift_cm = float(y_occ - y_unocc)
+    delta_y_cm = max(0.0, signed_shift_cm)
     one_way_delay_ns = (delta_y_cm / 100.0) / C_LIGHT * 1e9
     two_way_delay_ns = 2.0 * one_way_delay_ns
     shadow_db = float(20.0 * np.log10(max(amp_occ / max(amp_unocc, 1e-30), 1e-12)))
@@ -364,10 +381,40 @@ def analyze_through_wall_dielectric(
     eps_r_first = float((1.0 + (delta_y_cm * cos_t) / max(d_a_cm, 1e-6)) ** 2)
     eps_r_snell = float(((delta_y_cm / max(d_a_cm, 1e-6)) + cos_t) ** 2 + sin_t**2)
 
+    # Spatial heterogeneity diagnostic: split full shadow into left-half vs right-half
+    x_mid = 0.5 * (occluded_x_range[0] + occluded_x_range[1])
+    left_mask = (x_cm >= occluded_x_range[0]) & (x_cm <= x_mid)
+    right_mask = (x_cm > x_mid) & (x_cm <= occluded_x_range[1])
+    left_vals = y_prof[left_mask]
+    right_vals = y_prof[right_mask]
+    y_left = float(np.median(left_vals)) if left_vals.size else y_occ
+    y_right = float(np.median(right_vals)) if right_vals.size else y_occ
+    clamped_left = (
+        float(np.mean((left_vals <= y_b_search_cm[0] + 0.5) | (left_vals >= y_b_search_cm[1] - 0.5)))
+        if left_vals.size
+        else 0.0
+    )
+    clamped_right = (
+        float(np.mean((right_vals <= y_b_search_cm[0] + 0.5) | (right_vals >= y_b_search_cm[1] - 0.5)))
+        if right_vals.size
+        else 0.0
+    )
+    left_shift = float(y_left - y_unocc)
+    right_shift = float(y_right - y_unocc)
+    left_shadow_db = float(
+        20.0 * np.log10(max(float(np.mean(a_prof[left_mask])) / max(amp_unocc, 1e-30), 1e-12))
+    ) if np.any(left_mask) else shadow_db
+    right_shadow_db = float(
+        20.0 * np.log10(max(float(np.mean(a_prof[right_mask])) / max(amp_unocc, 1e-30), 1e-12))
+    ) if np.any(right_mask) else shadow_db
+    left_eps_snell = float(((max(0.0, left_shift) / max(d_a_cm, 1e-6)) + cos_t) ** 2 + sin_t**2)
+    # Full-zone dielectric shift is reliably identifiable only when shift > 2 cm and dispersion is bounded
+    identifiable = bool((signed_shift_cm > 2.0) and (y_occ_iqr < 12.0) and (clamped_frac < 0.10))
+
     return DielectricAnalysisResult(
         y_b_unoccluded_cm=y_unocc,
         y_b_occluded_cm=y_occ,
-        apparent_range_shift_cm=float(y_occ - y_unocc),
+        apparent_range_shift_cm=signed_shift_cm,
         one_way_excess_delay_ns=float(one_way_delay_ns),
         two_way_excess_delay_ns=float(two_way_delay_ns),
         shadow_attenuation_db=shadow_db,
@@ -376,6 +423,18 @@ def analyze_through_wall_dielectric(
         wall_b_x_cm=x_cm.copy(),
         wall_b_y_profile_cm=y_prof,
         wall_b_amp_profile=a_prof,
+        occluded_x_range_cm=(float(occluded_x_range[0]), float(occluded_x_range[1])),
+        y_b_search_cm=(float(y_b_search_cm[0]), float(y_b_search_cm[1])),
+        y_b_occluded_iqr_cm=y_occ_iqr,
+        clamped_fraction_occ=clamped_frac,
+        clamped_fraction_left=clamped_left,
+        clamped_fraction_right=clamped_right,
+        left_half_shift_cm=left_shift,
+        right_half_shift_cm=right_shift,
+        left_half_shadow_db=left_shadow_db,
+        right_half_shadow_db=right_shadow_db,
+        left_half_eps_r_snell=left_eps_snell,
+        dielectric_identifiable_full_zone=identifiable,
     )
 
 

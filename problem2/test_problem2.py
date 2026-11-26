@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import time
+import unittest
 from pathlib import Path
 
 import numpy as np
@@ -428,9 +429,21 @@ def test_synthetic_wall_scene_gain_fitting_and_dielectric() -> None:
     )
 
 
+class TestProblem2Synthetic(unittest.TestCase):
+    """Unittest wrapper so Problem 2 participates in standard `unittest` discovery."""
+
+    def test_point_target_2nd_vs_1st_nyquist_and_gpu_parity(self) -> None:
+        test_point_target_2nd_vs_1st_nyquist_and_gpu_parity()
+
+    def test_synthetic_wall_scene_gain_fitting_and_dielectric(self) -> None:
+        test_synthetic_wall_scene_gain_fitting_and_dielectric()
+
+
 def main() -> None:
-    test_point_target_2nd_vs_1st_nyquist_and_gpu_parity()
-    test_synthetic_wall_scene_gain_fitting_and_dielectric()
+    suite = unittest.defaultTestLoader.loadTestsFromTestCase(TestProblem2Synthetic)
+    res = unittest.TextTestRunner(verbosity=2).run(suite)
+    if not res.wasSuccessful():
+        sys.exit(1)
     print("All Problem 2 synthetic tests passed.")
 
 

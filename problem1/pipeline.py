@@ -181,6 +181,8 @@ def save_calibration_bundle(bundle: dict[str, Any], path: str | Path) -> Path:
         "t_dw_ref_s": np.asarray(bundle["t_dw_ref_s"], dtype=np.float64),
         "tau0_init_s": np.asarray(float(bundle.get("tau0_init_s", bundle["tau0_sys_s"])), dtype=np.float64),
         "tau0_slope_c_mps": np.asarray(float(bundle.get("tau0_slope_c_mps", 299792458.0)), dtype=np.float64),
+        "taper": np.asarray(bundle["taper"], dtype=np.float64) if "taper" in bundle else np.ones(len(bundle["freqs"]), dtype=np.float64),
+        "phi0_rad": np.asarray(bundle["phi0_rad"], dtype=np.float64) if "phi0_rad" in bundle else np.zeros(N_RX_CHANNELS, dtype=np.float64),
     }
     np.savez_compressed(out_path, **payload)
     return out_path
@@ -227,6 +229,10 @@ def load_calibration_bundle(path: str | Path) -> dict[str, Any]:
             bundle["tau0_init_s"] = float(data["tau0_init_s"].item())
         if "tau0_slope_c_mps" in data:
             bundle["tau0_slope_c_mps"] = float(data["tau0_slope_c_mps"].item())
+        if "taper" in data:
+            bundle["taper"] = data["taper"].astype(np.float64)
+        if "phi0_rad" in data:
+            bundle["phi0_rad"] = data["phi0_rad"].astype(np.float64)
     return bundle
 
 
@@ -235,7 +241,10 @@ def preprocess_group_signals(
     bundle: dict[str, Any],
     dw_mode: str = "svd",
     per_row_align: bool = True,
-    k_svd: int = 2,
+    k_svd: int = 1,
+    svd_reg: float = 0.05,
+    cross_scene_dw_only: bool = False,
+    max_sub_delay_after_dw_ns: float | None = None,
 ) -> dict[str, Any]:
     """End-to-end Problem 1 preprocessing for a `(63, 4000)` folded array.
 
@@ -244,6 +253,11 @@ def preprocess_group_signals(
       2. Regularized Wiener channel calibration via `bundle['wiener_filters']`.
       3. Direct-wave suppression according to `dw_mode`:
          - `"svd"`: early-window low-rank subspace projection (`k_svd` components) in MF domain.
+           By default (`cross_scene_dw_only=False`), subtracts the full-time rank-1 DW mode so
+           array-attached hardware/RF-feeder direct-wave reverberations (`121 / 144.5 / 162.4 / 178.5 / 233.6 cm`,
+           cross-scene correlation `0.925–0.998`) are cleanly removed across all scenes (V3-C4).
+           Setting `cross_scene_dw_only=True` enables the optional `t_dw + 5.0 ns` smooth right-truncation
+           ablation window.
          - `"sub"`: direct subtraction of `bundle['empty_cal_template_spec']`.
          - `"none"`: returns calibrated signals without DW suppression.
 
@@ -280,6 +294,11 @@ def preprocess_group_signals(
     elif mode_key == "svd":
         from .direct_wave import suppress_direct_wave_svd
 
+        eff_max_delay = (
+            float(max_sub_delay_after_dw_ns)
+            if max_sub_delay_after_dw_ns is not None
+            else (5.0 if cross_scene_dw_only else None)
+        )
         spec_clean, mf_clean, dw_coeffs = suppress_direct_wave_svd(
             spec_cal=spec_cal,
             svd_basis=bundle["empty_cal_svd_basis"],
@@ -287,6 +306,9 @@ def preprocess_group_signals(
             k_svd=k_svd,
             freqs=freqs,
             band=band,
+            reg_higher_modes=svd_reg if k_svd >= 2 else 0.0,
+            t_dw_ref_s=bundle.get("t_dw_ref_s"),
+            max_sub_delay_after_dw_ns=eff_max_delay,
         )
     else:
         raise ValueError(f"Unknown dw_mode={dw_mode!r}; expected 'svd', 'sub', or 'none'")

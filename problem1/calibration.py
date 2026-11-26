@@ -244,7 +244,8 @@ def calibrate_channels(
     """Perform Problem 1.1 joint calibration using aligned empty-field template and known-distance targets.
 
     Steps:
-      1. Build clean empty-field template `D_i(f_D)` (default: thermally stable records `data3..10`).
+      1. Build clean empty-field template `D_i(f_D)` (default: data-driven `-12.0 dB` residual screen,
+         selecting thermally stable records `data5..10`).
       2. Align calibration target records to `ref_empty_spec` and subtract `D_i`.
       3. Regress `tau_ref^(m) = tau0_sys + R_ref(d_m) / c` on `i_ref` and check slope vs `1/c`.
       4. Apply `+/- gate_half_ns` Hann window around `tau_i(d_m)` in MF domain to strip room multipath.
@@ -269,8 +270,16 @@ def calibrate_channels(
     t_dw_ref_s = ref_empty_info["t_dw_ref_s"]
 
     if empty_template_indices is None:
-        # Exclude early records (data1, data2) if M == 10 and they have jump/drift > -15 dB globally
-        empty_template_indices = list(range(2, empty_records.shape[0])) if empty_records.shape[0] >= 10 else list(range(empty_records.shape[0]))
+        # Data-driven screening: keep empty records whose global 2nd-Nyq residual vs best_ref
+        # is below -12.0 dB (excludes thermally drifted/jumped captures such as data1..data2).
+        best_idx = int(ref_empty_info["best_ref_idx"])
+        res_vs_best = ref_empty_info["pairwise_all_2nd_db"][best_idx]
+        stable = [
+            idx
+            for idx in range(empty_records.shape[0])
+            if idx == best_idx or float(res_vs_best[idx]) <= -12.0
+        ]
+        empty_template_indices = stable if len(stable) >= 3 else list(range(empty_records.shape[0]))
 
     al_empty_specs = (
         ref_empty_info["al_per_row_specs"] if per_row_align else ref_empty_info["al_global_specs"]
@@ -280,6 +289,7 @@ def calibrate_channels(
     # Align calibration records (or reuse pre-aligned specs e.g. in synthetic tests)
     aligned_cal: list[np.ndarray] = []
     dt_rows_cal: list[np.ndarray] = []
+    cal_pkt_diags: list[dict[str, Any]] = []
     if cal_aligned_specs is not None:
         if len(cal_aligned_specs) != len(cal_groups):
             raise ValueError("cal_aligned_specs length must match cal_groups")
@@ -287,7 +297,14 @@ def calibrate_channels(
         dt_rows_cal = [np.zeros(8, dtype=np.float64) for _ in cal_groups]
     else:
         for grp in cal_groups:
-            sig, _ = load_group_aligned_cycles(grp["row_files"], q_mode="auto")
+            sig, diag = load_group_aligned_cycles(grp["row_files"], q_mode="auto")
+            cal_pkt_diags.append(
+                {
+                    "name": grp["name"],
+                    "packet_rel_diff": float(diag["packet_rel_diff"]),
+                    "n_packets": int(diag["n_packets"]),
+                }
+            )
             spec = rfft_pos_freq(sig)
             al_spec, dt_r = align_mf_dw_gated(
                 spec, ref_empty_spec, t_dw_ref_s, freqs=freqs, band=band, per_row=per_row_align
@@ -355,7 +372,7 @@ def calibrate_channels(
         gated_list: list[np.ndarray] = []
         for m in range(len(cal_groups)):
             tau_c = tau0_init_s + r_i_list[m] / C_LIGHT + delay_offset_s
-            dt = np.abs(t_axis[None, :] - tau_c[:, None])
+            dt = np.abs((t_axis[None, :] - tau_c[:, None] + TP / 2.0) % TP - TP / 2.0)
             if flat_s <= 0.0:
                 win_gate = np.where(dt <= outer_s, 0.5 * (1.0 + np.cos(np.pi * dt / outer_s)), 0.0)
             else:
@@ -467,14 +484,31 @@ def calibrate_channels(
         before_corrs.append(float(np.abs(np.sum(channel_weights * coh_b)) / (np.sum(channel_weights * np.abs(coh_b)) + 1e-12)))
         after_corrs.append(float(np.abs(np.sum(channel_weights * coh_a)) / (np.sum(channel_weights * np.abs(coh_a)) + 1e-12)))
 
-    # Also measure in-band gain std before vs after applying Wiener filter to H_hat
+    # In-sample consistency metrics (explicitly labeled as calibration-set; use
+    # `evaluate_calibration_oos` below for unbiased held-out test-set validation).
     H_after_band = H_hat[:, mask] * wiener_filters[:, mask]
-    gain_std_before = float(np.std(np.abs(H_hat[:, mask])))
-    gain_std_after = float(np.std(np.abs(H_after_band)))
-    psi_rms_before = float(np.mean(decomp["phase_resid_rms_rad"]))
-    # After calibration residual phase wrt ref_ch (excluding ref_ch)
-    ph_after = np.angle(H_after_band)
+    flat_mask = (freqs >= band[0] + taper_hz) & (freqs <= band[1] - taper_hz)
+    non_ref = np.arange(N_RX_CHANNELS) != ref_ch_id
+    gain_std_before = float(np.std(np.abs(H_hat[non_ref][:, flat_mask])))
+    gain_std_after = float(np.std(np.abs((H_hat * wiener_filters)[non_ref][:, flat_mask])))
+    psi_rms_before = float(np.mean(decomp["phase_resid_rms_rad"][non_ref]))
+    ph_after = np.angle(H_after_band[non_ref])
     psi_rms_after = float(np.mean(np.sqrt(np.mean(ph_after**2, axis=1))))
+
+    # Dominant constant phase offset phi0_i statistics across non-reference channels (V2-H3)
+    phi0_nonref = decomp["phi0_rad"][non_ref]
+    table_ch = get_channel_table()
+    phi0_by_row: dict[str, float] = {}
+    for r_num in range(1, 9):
+        row_vals = [abs(float(decomp["phi0_rad"][c.ch_id])) for c in table_ch if c.row == r_num and c.ch_id != ref_ch_id]
+        phi0_by_row[f"row_{r_num}"] = float(np.mean(row_vals)) if row_vals else 0.0
+    phi0_stats = {
+        "rms_rad": float(np.sqrt(np.mean(phi0_nonref**2))),
+        "median_abs_rad": float(np.median(np.abs(phi0_nonref))),
+        "mean_abs_rad": float(np.mean(np.abs(phi0_nonref))),
+        "max_abs_rad": float(np.max(np.abs(phi0_nonref))),
+        "per_row_mean_abs_rad": phi0_by_row,
+    }
 
     return {
         "freqs": freqs,
@@ -497,13 +531,26 @@ def calibrate_channels(
         "H_hat": H_hat,
         "wiener_filters": wiener_filters,
         "taper": taper,
+        "taper_hz": float(taper_hz),
         "lambda_ch": lambda_ch,
         "cal_nmse": cal_nmse,
         "cal_snr_db": cal_snr_db,
         "channel_weights": channel_weights,
+        "phi0_stats": phi0_stats,
         **decomp,
         "aligned_cal_specs": aligned_cal,
+        "cal_packet_diags": cal_pkt_diags,
         "dt_rows_cal_s": np.array(dt_rows_cal, dtype=np.float64),
+        "metrics_in_sample": {
+            "gain_std_before": gain_std_before,
+            "gain_std_after": gain_std_after,
+            "phase_resid_rms_mean_before_rad": psi_rms_before,
+            "phase_resid_rms_mean_after_tautological_rad": psi_rms_after,
+            "coherence_factor_before": float(np.mean(before_corrs)),
+            "coherence_factor_after": float(np.mean(after_corrs)),
+            "inter_ch_phase_std_before_rad": float(np.mean(before_ph_stds)),
+            "inter_ch_phase_std_after_rad": float(np.mean(after_ph_stds)),
+        },
         "metrics": {
             "gain_std_before": gain_std_before,
             "gain_std_after": gain_std_after,
@@ -514,6 +561,119 @@ def calibrate_channels(
             "inter_ch_phase_std_before_rad": float(np.mean(before_ph_stds)),
             "inter_ch_phase_std_after_rad": float(np.mean(after_ph_stds)),
         },
+    }
+
+
+def evaluate_calibration_oos(
+    eval_records: Sequence[tuple[dict[str, Any], np.ndarray]],
+    cal_result: dict[str, Any],
+    flat_band: tuple[float, float] = (0.45e9, 1.55e9),
+    gate_half_ns: float = 2.2,
+) -> dict[str, Any]:
+    """Evaluate TRUE out-of-sample calibration quality on held-out target records.
+
+    Re-estimates the empirical relative transfer function `H_oos_raw(f_D)` (before calibration)
+    and `H_oos_cal(f_D)` (after applying frozen `wiener_filters`) on unseen records, avoiding
+    any tautological `H_hat * conj(H_hat)` self-evaluation.
+    """
+    from common import eval_coherent_2nd_nyquist
+
+    freqs = cal_result["freqs"]
+    band = tuple(float(x) for x in cal_result["band_work"])
+    mask = band_mask(freqs, band)
+    flat_mask = band_mask(freqs, flat_band)
+    ref_ch_id = int(cal_result["ref_ch_id"])
+    tau0_sys_s = float(cal_result["tau0_sys_s"])
+    D_spec = cal_result["D_spec"]
+    W = cal_result["wiener_filters"]
+    omega = cal_result["channel_weights"]
+    delta_tau_cal = cal_result["delta_tau_s"]
+    _, _, rho_m = get_tx_rx_positions_m(0.0)
+    t_axis = np.arange(NP, dtype=np.float64) * TS
+    gate_s = gate_half_ns * 1e-9
+
+    num_raw = np.zeros((N_RX_CHANNELS, len(freqs)), dtype=np.complex128)
+    den_raw = np.zeros((N_RX_CHANNELS, len(freqs)), dtype=np.float64)
+    num_cal = np.zeros((N_RX_CHANNELS, len(freqs)), dtype=np.complex128)
+    den_cal = np.zeros((N_RX_CHANNELS, len(freqs)), dtype=np.float64)
+
+    coh_b_list, coh_a_list = [], []
+    pstd_b_list, pstd_a_list = [], []
+
+    for grp, al_spec in eval_records:
+        d_m = float(grp["distance_m"])
+        r_i = np.hypot(rho_m, 2.0 * d_m)
+        taus = tau0_sys_s + r_i / C_LIGHT
+        diff_raw = al_spec - D_spec
+        diff_cal = diff_raw * W
+
+        mf_b4 = matched_filter_analytic(diff_raw, freqs=freqs, band=band, upsample=4)
+        mf_a4 = matched_filter_analytic(diff_cal, freqs=freqs, band=band, upsample=4)
+        cb = eval_coherent_2nd_nyquist(mf_b4, upsample=4, tau_s=taus)
+        ca = eval_coherent_2nd_nyquist(mf_a4, upsample=4, tau_s=taus)
+
+        coh_b_list.append(float(np.abs(np.sum(omega * cb)) / (np.sum(omega * np.abs(cb)) + 1e-12)))
+        coh_a_list.append(float(np.abs(np.sum(omega * ca)) / (np.sum(omega * np.abs(ca)) + 1e-12)))
+        pstd_b_list.append(
+            float(np.sqrt(-2.0 * np.log(np.clip(np.abs(np.mean(cb / (np.abs(cb) + 1e-12))), 1e-12, 1.0))))
+        )
+        pstd_a_list.append(
+            float(np.sqrt(-2.0 * np.log(np.clip(np.abs(np.mean(ca / (np.abs(ca) + 1e-12))), 1e-12, 1.0))))
+        )
+
+        # Gated empirical response before (centered at tau + delta_tau_cal) and after (centered at tau)
+        mf_b1 = matched_filter_analytic(diff_raw, freqs=freqs, band=band, upsample=1)
+        mf_a1 = matched_filter_analytic(diff_cal, freqs=freqs, band=band, upsample=1)
+
+        dt_raw = np.abs((t_axis[None, :] - (taus + delta_tau_cal)[:, None] + TP / 2.0) % TP - TP / 2.0)
+        dt_cal = np.abs((t_axis[None, :] - taus[:, None] + TP / 2.0) % TP - TP / 2.0)
+        win_raw = np.where(dt_raw <= gate_s, 0.5 * (1.0 + np.cos(np.pi * dt_raw / gate_s)), 0.0)
+        win_cal = np.where(dt_cal <= gate_s, 0.5 * (1.0 + np.cos(np.pi * dt_cal / gate_s)), 0.0)
+
+        E_raw = np.fft.fft(mf_b1 * win_raw, axis=-1)[:, : len(freqs)]
+        E_cal = np.fft.fft(mf_a1 * win_cal, axis=-1)[:, : len(freqs)]
+
+        h_geom = (r_i[ref_ch_id] / r_i)[:, None] * np.exp(
+            1j * 2.0 * np.pi * (FS - freqs[None, :]) * ((r_i - r_i[ref_ch_id])[:, None] / C_LIGHT)
+        )
+        E_pred_raw = E_raw[ref_ch_id : ref_ch_id + 1, :] * h_geom
+        E_pred_cal = E_cal[ref_ch_id : ref_ch_id + 1, :] * h_geom
+
+        num_raw += E_raw * np.conj(E_pred_raw)
+        den_raw += np.abs(E_pred_raw) ** 2
+        num_cal += E_cal * np.conj(E_pred_cal)
+        den_cal += np.abs(E_pred_cal) ** 2
+
+    eps_r = 1e-12 * float(np.median(den_raw[:, mask]))
+    eps_c = 1e-12 * float(np.median(den_cal[:, mask]))
+    H_oos_raw = num_raw / (den_raw + eps_r)
+    H_oos_cal = num_cal / (den_cal + eps_c)
+    H_oos_raw[:, ~mask] = 0.0
+    H_oos_cal[:, ~mask] = 0.0
+
+    non_ref = np.arange(N_RX_CHANNELS) != ref_ch_id
+    decomp_raw = _decompose_channel_response(H_oos_raw, freqs=freqs, mask=flat_mask, ref_ch_id=ref_ch_id)
+    decomp_cal = _decompose_channel_response(H_oos_cal, freqs=freqs, mask=flat_mask, ref_ch_id=ref_ch_id)
+
+    ph_raw_flat = np.angle(H_oos_raw[non_ref][:, flat_mask])
+    ph_cal_flat = np.angle(H_oos_cal[non_ref][:, flat_mask])
+
+    return {
+        "H_oos_raw": H_oos_raw,
+        "H_oos_cal": H_oos_cal,
+        "flat_band": flat_band,
+        "gain_std_before": float(np.std(np.abs(H_oos_raw[non_ref][:, flat_mask]))),
+        "gain_std_after": float(np.std(np.abs(H_oos_cal[non_ref][:, flat_mask]))),
+        "total_phase_rms_before_rad": float(np.mean(np.sqrt(np.mean(ph_raw_flat**2, axis=1)))),
+        "total_phase_rms_after_rad": float(np.mean(np.sqrt(np.mean(ph_cal_flat**2, axis=1)))),
+        "nonlinear_phase_rms_before_rad": float(np.mean(decomp_raw["phase_resid_rms_rad"][non_ref])),
+        "nonlinear_phase_rms_after_rad": float(np.mean(decomp_cal["phase_resid_rms_rad"][non_ref])),
+        "delta_tau_rms_before_ps": float(np.sqrt(np.mean(decomp_raw["delta_tau_s"][non_ref] ** 2)) * 1e12),
+        "delta_tau_rms_after_ps": float(np.sqrt(np.mean(decomp_cal["delta_tau_s"][non_ref] ** 2)) * 1e12),
+        "coherence_factor_before": float(np.mean(coh_b_list)),
+        "coherence_factor_after": float(np.mean(coh_a_list)),
+        "inter_ch_phase_std_before_rad": float(np.mean(pstd_b_list)),
+        "inter_ch_phase_std_after_rad": float(np.mean(pstd_a_list)),
     }
 
 
