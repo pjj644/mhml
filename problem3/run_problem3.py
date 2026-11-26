@@ -58,7 +58,7 @@ def _preprocess_scene_groups(
         raw_63, _ = load_group_aligned_cycles(grp.row_files, q_mode="auto")
         res = preprocess_fn(raw_63, bundle, dw_mode=dw_mode)
         if isinstance(res, dict):
-            sig = res.get("clean_spec", res.get("clean_time", res.get("spec_clean")))
+            sig = res.get("spec_clean", res.get("clean_spec", res.get("clean_time")))
             if sig is None:
                 sig = res.get("signals", res.get("signal"))
         elif isinstance(res, tuple):

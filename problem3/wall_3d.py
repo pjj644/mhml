@@ -512,11 +512,18 @@ def analyze_wall_3d(
     ablation_nyq: dict[str, float] | None = None
     if result_3d_1st_nyq is not None:
         iz = int(np.argmin(np.abs(grid.z_cm - 54.5)))
+        x_a_mask = (grid.x_cm >= 25.0) & (grid.x_cm <= 106.0)
+        y_a_mask = (grid.y_cm >= 34.0) & (grid.y_cm <= 68.0)
+        v2_a = result_3d.v_cf[np.ix_(x_a_mask, y_a_mask, [iz])]
+        v1_a = result_3d_1st_nyq.v_cf[np.ix_(x_a_mask, y_a_mask, [iz])]
+        pk2_a = float(np.max(v2_a))
+        pk1_a = float(np.max(v1_a))
         m_2nd = _compute_wall_slice_metrics(result_3d.v_cf[:, :, iz], grid.x_cm, grid.y_cm)
         m_1st = _compute_wall_slice_metrics(result_3d_1st_nyq.v_cf[:, :, iz], grid.x_cm, grid.y_cm)
         ablation_nyq = {
-            "peak_a_2nd_nyq": m_2nd["peak_a"],
-            "peak_a_1st_nyq": m_1st["peak_a"],
+            "peak_a_2nd_nyq": pk2_a,
+            "peak_a_1st_nyq": pk1_a,
+            "peak_a_drop_db": float(20.0 * np.log10(max(pk1_a, 1e-12) / max(pk2_a, 1e-18))),
             "scr_a_2nd_db": m_2nd["scr_a_db"],
             "scr_a_1st_db": m_1st["scr_a_db"],
             "scr_b_2nd_db": m_2nd["scr_b_db"],

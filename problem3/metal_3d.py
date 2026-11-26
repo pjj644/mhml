@@ -407,10 +407,23 @@ def analyze_metal_targets_3d(
     grid_fg = VoxelGrid3D(x_m=grid.x_m, y_m=grid.y_m[iy_fg], z_m=grid.z_m)
     vol_fg = vol[:, iy_fg, :]
 
+    dx_cm = max(0.5, grid_fg.dx_m * 100.0)
+    dy_cm = max(0.5, grid_fg.dy_m * 100.0)
+    dz_cm = max(0.5, grid_fg.dz_m * 100.0)
+    guard_r = (
+        max(2, int(round(6.0 / dx_cm))),
+        max(3, int(round(9.0 / dy_cm))),
+        max(2, int(round(8.0 / dz_cm))),
+    )
+    train_r = (
+        max(guard_r[0] + 3, int(round(14.0 / dx_cm))),
+        max(guard_r[1] + 4, int(round(20.0 / dy_cm))),
+        max(guard_r[2] + 3, int(round(16.0 / dz_cm))),
+    )
     cfar_fg, _ = cfar_3d_ca(
         vol_fg,
-        guard_radius=(3, 4, 3),
-        train_radius=(7, 9, 6),
+        guard_radius=guard_r,
+        train_radius=train_r,
         alpha_scale=cfar_alpha,
         rel_amp_floor=rel_amp_floor,
         power_mode=True,
@@ -463,13 +476,14 @@ def analyze_metal_targets_3d(
     ]
     clusters = _assign_semantic_labels(clusters)
 
-    # Map foreground labels back onto full grid
+    # Map foreground labels back onto full grid using contiguous slice (view, not fancy-index copy)
+    iy_lo, iy_hi = int(iy_fg[0]), int(iy_fg[-1]) + 1
     full_labels = np.zeros(vol.shape, dtype=np.int32)
     full_cfar = np.zeros(vol.shape, dtype=bool)
     for idx_c, cid in enumerate(selected_ids):
         sub_m = merged_labels == cid
-        full_labels[:, iy_fg, :][sub_m] = idx_c + 1
-    full_cfar[:, iy_fg, :] = cfar_fg
+        full_labels[:, iy_lo:iy_hi, :][sub_m] = idx_c + 1
+    full_cfar[:, iy_lo:iy_hi, :] = cfar_fg
 
     # Background wall fit + occlusion check behind detected targets
     bg_wall: PlaneFitResult | None = None
@@ -630,8 +644,11 @@ def sparse_fista_refine_roi(
         r_tx = torch.linalg.norm(d_tx, dim=-1)
         r_rx = torch.linalg.norm(d_rx, dim=-1)
         tau = tau0_sys_s + (r_tx + r_rx) / C_LIGHT  # (M_sub, N_vox)
+        cos_tx = torch.clamp(d_tx[:, :, 1] / torch.clamp(r_tx, min=1e-6), min=0.0)
+        cos_rx = torch.clamp(d_rx[:, :, 1] / torch.clamp(r_rx, min=1e-6), min=0.0)
+        w_ang = torch.pow(cos_tx * cos_rx, 0.25).to(torch.float32)
         spread = (1.0 / torch.clamp(r_tx * r_rx, min=1e-4)).to(torch.float32)
-        amp_scale = w_tr_t[:, None] * spread  # (M_sub, N_vox)
+        amp_scale = w_tr_t[:, None] * w_ang * spread  # (M_sub, N_vox)
 
         # Build forward operator A of shape (M_sub * Nf, N_vox)
         # Split over Nf to keep intermediate phase tensor compact
@@ -722,8 +739,9 @@ def plot_metal_3d_results(
         cmap="inferno", vmin=-35, vmax=0,
     )
     for t in analysis.targets:
+        short_lbl = "金属柱" if "柱" in t.semantic_label else ("金属铲" if "铲" in t.semantic_label else t.semantic_label)
         ax.plot(t.centroid_x_cm, t.centroid_y_cm, "c+", markersize=10, mew=2)
-        ax.text(t.centroid_x_cm + 3, t.centroid_y_cm + 4, t.semantic_label.split(" ")[0], color="cyan", fontsize=8)
+        ax.text(t.centroid_x_cm + 3, t.centroid_y_cm + 4, short_lbl, color="cyan", fontsize=9, fontweight="bold")
     if analysis.background_wall is not None:
         ax.axhline(analysis.background_wall.y_at_x0_zmid_cm, color="lime", ls="--", lw=1.2, label="背景后墙")
         ax.legend(loc="upper right", fontsize=8)
@@ -754,7 +772,8 @@ def plot_metal_3d_results(
             cmap="inferno", vmin=-35, vmax=0,
         )
         ax.axvline(t.centroid_y_cm, color="cyan", ls="--", lw=1.2)
-        ax.set_title(f"纵剖面 yOz: {t.semantic_label} (x={x_cm[ix]:.1f} cm)")
+        short_lbl = "金属柱" if "柱" in t.semantic_label else ("金属铲" if "铲" in t.semantic_label else t.semantic_label)
+        ax.set_title(f"纵剖面 yOz: {short_lbl} (x={x_cm[ix]:.1f} cm)")
         ax.set_xlabel("y (cm)")
         ax.set_ylabel("z (cm)")
 
