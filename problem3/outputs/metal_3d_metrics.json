@@ -1,0 +1,149 @@
+{
+  "n_groups": 27,
+  "n_traces": 1701,
+  "grid_shape": [
+    88,
+    168,
+    31
+  ],
+  "step_cm": [
+    1.5,
+    1.5,
+    2.0
+  ],
+  "elapsed_s": 4.745972699999584,
+  "device": "cuda",
+  "gain_config": {
+    "r0_m": 0.5,
+    "gamma": 1.15,
+    "beta": 0.4,
+    "r_cut_m": 0.8,
+    "r_max_m": 2.45,
+    "p": 6.0,
+    "enabled": true
+  },
+  "targets": [
+    {
+      "cluster_id": 1,
+      "semantic_label": "Metal Pillar (金属柱)",
+      "peak_x_cm": 29.56744704598857,
+      "peak_y_cm": 146.09066068530853,
+      "peak_z_cm": 47.85332494217349,
+      "centroid_x_cm": 29.24561457479884,
+      "centroid_y_cm": 147.0298358044907,
+      "centroid_z_cm": 47.92320220120284,
+      "centroid_3db_x_cm": 29.248854041935118,
+      "centroid_3db_y_cm": 147.04756612454653,
+      "centroid_3db_z_cm": 47.82845628493519,
+      "z_fwhm_cm": 22.472160091763904,
+      "z_3db_cm": 16.07303973285758,
+      "z_coverage_ratio": 0.3745360015293984,
+      "sigma_x_cm": 1.3675743290713123,
+      "sigma_y_cm": 4.2482177664333785,
+      "sigma_z_cm": 4.727090334266497,
+      "peak_amp": 59687928070144.0,
+      "integrated_energy": 5.747927672876509e+29,
+      "scr_3d_db": 58.03254503261811,
+      "n_voxels_6db": 333,
+      "bbox_3db_x_min_cm": 27.0,
+      "bbox_3db_x_max_cm": 31.5,
+      "bbox_3db_y_min_cm": 141.0,
+      "bbox_3db_y_max_cm": 153.0,
+      "bbox_3db_z_min_cm": 40.0,
+      "bbox_3db_z_max_cm": 54.0,
+      "bbox_6db_x_min_cm": 27.0,
+      "bbox_6db_x_max_cm": 31.5,
+      "bbox_6db_y_min_cm": 138.0,
+      "bbox_6db_y_max_cm": 156.0,
+      "bbox_6db_z_min_cm": 38.0,
+      "bbox_6db_z_max_cm": 57.99999999999999
+    },
+    {
+      "cluster_id": 2,
+      "semantic_label": "Metal Shovel (金属铲)",
+      "peak_x_cm": 96.24603626422862,
+      "peak_y_cm": 81.38520181357488,
+      "peak_z_cm": 46.63681812229499,
+      "centroid_x_cm": 96.44172063161784,
+      "centroid_y_cm": 82.00032228570649,
+      "centroid_z_cm": 46.40584397437817,
+      "centroid_3db_x_cm": 96.59885383503575,
+      "centroid_3db_y_cm": 82.48535788975526,
+      "centroid_3db_z_cm": 46.59531067445361,
+      "z_fwhm_cm": 15.140080650538358,
+      "z_3db_cm": 10.617019091109,
+      "z_coverage_ratio": 0.25233467750897265,
+      "sigma_x_cm": 1.0533143847141675,
+      "sigma_y_cm": 3.3022715185867626,
+      "sigma_z_cm": 3.1518277305510565,
+      "peak_amp": 12536923553792.0,
+      "integrated_energy": 9.655285609680802e+27,
+      "scr_3d_db": 44.4786345139471,
+      "n_voxels_6db": 128,
+      "bbox_3db_x_min_cm": 96.0,
+      "bbox_3db_x_max_cm": 97.5,
+      "bbox_3db_y_min_cm": 78.0,
+      "bbox_3db_y_max_cm": 87.0,
+      "bbox_3db_z_min_cm": 42.0,
+      "bbox_3db_z_max_cm": 52.0,
+      "bbox_6db_x_min_cm": 94.5,
+      "bbox_6db_x_max_cm": 99.0,
+      "bbox_6db_y_min_cm": 75.0,
+      "bbox_6db_y_max_cm": 88.5,
+      "bbox_6db_z_min_cm": 40.0,
+      "bbox_6db_z_max_cm": 54.0
+    }
+  ],
+  "background_wall": {
+    "label": "Occluded Background Wall (遮蔽背景后墙)",
+    "a": -0.03726358808231818,
+    "b": 0.9992956658144454,
+    "c": -0.004426882390099196,
+    "d_m": -2.0570905902770775,
+    "tilt_from_vertical_deg": 0.2536425058089302,
+    "azimuth_deg": 2.1355616830339064,
+    "slope_dy_dx": 0.037289852600278846,
+    "y_at_x0_zmid_cm": 206.09548421298774,
+    "inlier_rmse_cm": 2.1471892400661927,
+    "inlier_mae_cm": 1.835821325491777,
+    "inlier_fraction": 0.880716934487021,
+    "n_inliers": 1425,
+    "n_total_points": 1618,
+    "peak_amp": 3274468556375.0244,
+    "mean_inlier_amp": 1385510987101.7393,
+    "x_start_cm": 0.0,
+    "y_start_cm": 206.09548421298774,
+    "x_end_cm": 130.5,
+    "y_end_cm": 210.96180997732418,
+    "bbox_x_min_cm": 0.0,
+    "bbox_x_max_cm": 130.5,
+    "bbox_y_min_cm": 202.63285425243674,
+    "bbox_y_max_cm": 214.40720903504058,
+    "bbox_z_min_cm": 24.0,
+    "bbox_z_max_cm": 76.0
+  },
+  "occlusion_metrics": {
+    "wall_y_cm": 206.09548421298774,
+    "clear_wall_amp": 5105799659520.0,
+    "shadow_wall_amp": 3102901010432.0,
+    "occlusion_drop_db": -4.325916984065556
+  },
+  "fista_summary": {
+    "Metal Pillar (金属柱)": {
+      "z_fwhm_fista_cm": 7.968907109910539,
+      "peak_xyz_cm": [
+        29.245614574798832,
+        145.0298358044907,
+        48.0
+      ]
+    },
+    "Metal Shovel (金属铲)": {
+      "z_fwhm_fista_cm": 15.818515730695857,
+      "peak_xyz_cm": [
+        96.44172063161784,
+        80.00032228570649,
+        46.0
+      ]
+    }
+  }
+}

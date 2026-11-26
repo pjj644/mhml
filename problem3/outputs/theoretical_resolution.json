@@ -1,0 +1,38 @@
+{
+  "wall_y150": {
+    "fc_rf_hz": 3000000000.0,
+    "lambda_c_m": 0.09993081933333334,
+    "bandwidth_hz": 1400000000.0,
+    "y_ref_m": 1.5,
+    "aperture_x_m": 1.6,
+    "aperture_z_m": 0.49,
+    "delta_y_m": 0.107068735,
+    "delta_y_hamming_m": 0.14240141755,
+    "delta_x_m": 0.0468425715625,
+    "delta_z_m": 0.3059106714285714
+  },
+  "metal_y080": {
+    "fc_rf_hz": 3000000000.0,
+    "lambda_c_m": 0.09993081933333334,
+    "bandwidth_hz": 1400000000.0,
+    "y_ref_m": 0.8,
+    "aperture_x_m": 1.3,
+    "aperture_z_m": 0.49,
+    "delta_y_m": 0.107068735,
+    "delta_y_hamming_m": 0.14240141755,
+    "delta_x_m": 0.030747944410256415,
+    "delta_z_m": 0.16315235809523812
+  },
+  "metal_y145": {
+    "fc_rf_hz": 3000000000.0,
+    "lambda_c_m": 0.09993081933333334,
+    "bandwidth_hz": 1400000000.0,
+    "y_ref_m": 1.45,
+    "aperture_x_m": 1.3,
+    "aperture_z_m": 0.49,
+    "delta_y_m": 0.107068735,
+    "delta_y_hamming_m": 0.14240141755,
+    "delta_x_m": 0.05573064924358974,
+    "delta_z_m": 0.29571364904761904
+  }
+}
