@@ -1,0 +1,425 @@
+{
+  "empty_reference": {
+    "selected_ref_name": "data8",
+    "selected_ref_idx": 7,
+    "raw_dw_peak_ns": 819.71875,
+    "canonical_dw_peak_ns": 100.00000000000001,
+    "canon_shift_ns": 719.71875,
+    "global_2nd_nyq_mean_nonref_all_db": -14.346618990179955,
+    "global_1st_nyq_mean_nonref_all_db": -9.854013320594369,
+    "global_1st_nyq_env_mean_nonref_all_db": -3.1975825995153233,
+    "per_row_2nd_nyq_mean_nonref_all_db": -21.483811443346916,
+    "template_indices": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "splits": {
+    "metal_cal": [
+      "data2-48cm",
+      "data13-52cm",
+      "data3-54cm",
+      "data16-59cm",
+      "data11-62cm",
+      "data20-68cm",
+      "data10-70cm",
+      "data19-74cm",
+      "data8-83cm",
+      "data7-91cm"
+    ],
+    "metal_test": [
+      "data14-48cm",
+      "data15-53cm",
+      "data12-55cm",
+      "data5-60cm",
+      "data17-65cm",
+      "data1-69cm",
+      "data18-70cm",
+      "data9-76cm",
+      "data4-87cm",
+      "data6-99cm"
+    ],
+    "wall_cal": [
+      "data1-42cm",
+      "data16-46cm",
+      "data13-56cm",
+      "data4-62cm",
+      "data2-71cm",
+      "data11-76cm",
+      "data8-78cm",
+      "data10-82cm",
+      "data19-93cm",
+      "data7-106cm"
+    ],
+    "wall_test": [
+      "data5-44cm",
+      "data14-48cm",
+      "data15-57cm",
+      "data12-65cm",
+      "data20-73cm",
+      "data3-77cm",
+      "data17-81cm",
+      "data9-91cm",
+      "data18-105cm",
+      "data6-121cm"
+    ]
+  },
+  "calibration": {
+    "ref_ch_id": 26,
+    "ref_rk": [
+      4,
+      3
+    ],
+    "tau0_init_s": 9.994323948715112e-08,
+    "tau0_init_ns": 99.94323948715112,
+    "tau0_sys_s": 9.991573948715113e-08,
+    "tau0_sys_ns": 99.91573948715113,
+    "tau0_sys_std_s": 2.2922696176499594e-11,
+    "tau0_sys_std_ns": 0.022922696176499596,
+    "tau0_sys_m": 29.953985133740698,
+    "tau0_rel_to_dw_ns": -0.08426051284887566,
+    "tau0_slope_c_mps": 306959325.61210155,
+    "tau0_c_rel_err_pct": 2.3906097104355957,
+    "tau0_fit_r2": 0.9860017239539213,
+    "metrics": {
+      "gain_std_before": 0.21665017608753268,
+      "gain_std_after": 0.16669328116089707,
+      "phase_resid_rms_mean_before_rad": 0.1306188882726726,
+      "phase_resid_rms_mean_after_rad": 3.6292879983515204e-17,
+      "coherence_factor_before": 0.33313088233676214,
+      "coherence_factor_after": 0.9845051054586031,
+      "inter_ch_phase_std_before_rad": 1.7347694604248762,
+      "inter_ch_phase_std_after_rad": 0.17253863125589824
+    },
+    "cross_target_consistency": {
+      "wall_tau0_sys_ns": 100.03143024312318,
+      "gain_correlation_metal_vs_wall": 0.8893175611964355,
+      "median_phase_diff_rad": 0.2662859585785833
+    }
+  },
+  "direct_wave_suppression": {
+    "dw_window_bounds_ref_ns": [
+      98.9,
+      100.95000000000002
+    ],
+    "dw_window_max_hi_ns": 102.48750000000001,
+    "metal_test": {
+      "Raw (Calibrated)": {
+        "dwsr_db_mean": 0.0,
+        "dwsr_db_min": 0.0,
+        "early_resid_pct_mean": 100.0,
+        "tcr_db_mean": -10.167981169157118,
+        "target_preserv_pct_mean": 99.75273509454888,
+        "tcr_gain_vs_sub_db": -33.98408193302278
+      },
+      "Method A (Template Sub)": {
+        "dwsr_db_mean": 26.121177500887505,
+        "dwsr_db_min": 22.5460035100392,
+        "early_resid_pct_mean": 5.052185199371436,
+        "tcr_db_mean": 23.816100763865663,
+        "target_preserv_pct_mean": 100.0,
+        "tcr_gain_vs_sub_db": 0.0
+      },
+      "Method B (SVD K=1)": {
+        "dwsr_db_mean": 35.38302036294728,
+        "dwsr_db_min": 27.370915453003974,
+        "early_resid_pct_mean": 1.8689250651443203,
+        "tcr_db_mean": 28.274108380606133,
+        "target_preserv_pct_mean": 100.08986367530854,
+        "tcr_gain_vs_sub_db": 4.4580076167404705
+      },
+      "Method B (SVD K=2)": {
+        "dwsr_db_mean": 37.9992037447431,
+        "dwsr_db_min": 29.712146455723598,
+        "early_resid_pct_mean": 1.388797949019704,
+        "tcr_db_mean": 31.86130422118858,
+        "target_preserv_pct_mean": 100.75078334697525,
+        "tcr_gain_vs_sub_db": 8.045203457322916
+      }
+    },
+    "wall_all": {
+      "Raw (Calibrated)": {
+        "dwsr_db_mean": 0.0,
+        "dwsr_db_min": 0.0,
+        "early_resid_pct_mean": 100.0,
+        "tcr_db_mean": -16.19530891323343,
+        "target_preserv_pct_mean": 132.8818066255961,
+        "tcr_gain_vs_sub_db": -29.527472839686993
+      },
+      "Method A (Template Sub)": {
+        "dwsr_db_mean": 27.532748446098736,
+        "dwsr_db_min": 26.094335877308758,
+        "early_resid_pct_mean": 4.236353708706258,
+        "tcr_db_mean": 13.332163926453564,
+        "target_preserv_pct_mean": 100.0,
+        "tcr_gain_vs_sub_db": 0.0
+      },
+      "Method B (SVD K=1)": {
+        "dwsr_db_mean": 38.8774153674905,
+        "dwsr_db_min": 31.991000910657455,
+        "early_resid_pct_mean": 1.2082787462263247,
+        "tcr_db_mean": 20.38021994658967,
+        "target_preserv_pct_mean": 100.20019788646239,
+        "tcr_gain_vs_sub_db": 7.048056020136105
+      },
+      "Method B (SVD K=2)": {
+        "dwsr_db_mean": 41.945114835658266,
+        "dwsr_db_min": 34.689975425983846,
+        "early_resid_pct_mean": 0.8595675861553742,
+        "tcr_db_mean": 23.994941549533348,
+        "target_preserv_pct_mean": 101.75395267541893,
+        "tcr_gain_vs_sub_db": 10.662777623079783
+      }
+    }
+  },
+  "ranging_summary": [
+    {
+      "split": "Metal Cal",
+      "model": "Single-ch (Uncal)",
+      "mae_cm": 1.275000000000005,
+      "rmse_cm": 1.5118697033805597,
+      "max_abs_cm": 2.8000000000000247,
+      "bias_cm": 0.44500000000002976
+    },
+    {
+      "split": "Metal Cal",
+      "model": "Single-ch (Cal+SVD)",
+      "mae_cm": 1.3800000000000034,
+      "rmse_cm": 1.7934603424664881,
+      "max_abs_cm": 3.450000000000031,
+      "bias_cm": 0.3600000000000314
+    },
+    {
+      "split": "Metal Cal",
+      "model": "63-ch Coherent 1st-Nyq",
+      "mae_cm": 0.4400000000000038,
+      "rmse_cm": 0.6576473218983075,
+      "max_abs_cm": 1.6500000000000181,
+      "bias_cm": 0.37000000000003364
+    },
+    {
+      "split": "Metal Cal",
+      "model": "63-ch Incoherent",
+      "mae_cm": 0.24500000000000188,
+      "rmse_cm": 0.3460491294599669,
+      "max_abs_cm": 0.8500000000000174,
+      "bias_cm": 0.05500000000003169
+    },
+    {
+      "split": "Metal Cal",
+      "model": "63-ch Huber WLS-TOA",
+      "mae_cm": 0.23818269933683633,
+      "rmse_cm": 0.3415394699924042,
+      "max_abs_cm": 0.8148465130171312,
+      "bias_cm": 0.08498570079530476
+    },
+    {
+      "split": "Metal Cal",
+      "model": "63-ch Coherent 2nd-Nyq (Main)",
+      "mae_cm": 0.2599999999999897,
+      "rmse_cm": 0.3633180424916957,
+      "max_abs_cm": 0.9000000000000175,
+      "bias_cm": 0.01000000000003276
+    },
+    {
+      "split": "Metal Test",
+      "model": "Single-ch (Uncal)",
+      "mae_cm": 1.6800000000000126,
+      "rmse_cm": 1.9102355875650716,
+      "max_abs_cm": 3.550000000000064,
+      "bias_cm": 1.0100000000000353
+    },
+    {
+      "split": "Metal Test",
+      "model": "Single-ch (Cal+SVD)",
+      "mae_cm": 1.6450000000000131,
+      "rmse_cm": 1.9298315988707566,
+      "max_abs_cm": 3.900000000000048,
+      "bias_cm": 1.055000000000034
+    },
+    {
+      "split": "Metal Test",
+      "model": "63-ch Coherent 1st-Nyq",
+      "mae_cm": 0.44000000000002154,
+      "rmse_cm": 0.542678542048625,
+      "max_abs_cm": 1.2500000000000289,
+      "bias_cm": 0.3600000000000325
+    },
+    {
+      "split": "Metal Test",
+      "model": "63-ch Incoherent",
+      "mae_cm": 0.3600000000000164,
+      "rmse_cm": 0.47486840282336323,
+      "max_abs_cm": 1.2000000000000344,
+      "bias_cm": 0.07000000000003392
+    },
+    {
+      "split": "Metal Test",
+      "model": "63-ch Huber WLS-TOA",
+      "mae_cm": 0.3626084423600595,
+      "rmse_cm": 0.5133810786643677,
+      "max_abs_cm": 1.349618216478421,
+      "bias_cm": 0.09083705463515557
+    },
+    {
+      "split": "Metal Test",
+      "model": "63-ch Coherent 2nd-Nyq (Main)",
+      "mae_cm": 0.36000000000000976,
+      "rmse_cm": 0.45387222871641386,
+      "max_abs_cm": 1.1000000000000232,
+      "bias_cm": 0.02000000000003277
+    },
+    {
+      "split": "Wall Cal (Cross-Target)",
+      "model": "Single-ch (Uncal)",
+      "mae_cm": 1.775000000000027,
+      "rmse_cm": 2.0747891459134125,
+      "max_abs_cm": 4.100000000000015,
+      "bias_cm": 1.4750000000000356
+    },
+    {
+      "split": "Wall Cal (Cross-Target)",
+      "model": "Single-ch (Cal+SVD)",
+      "mae_cm": 1.9350000000000265,
+      "rmse_cm": 2.3643709522831053,
+      "max_abs_cm": 4.850000000000065,
+      "bias_cm": 1.5650000000000381
+    },
+    {
+      "split": "Wall Cal (Cross-Target)",
+      "model": "63-ch Coherent 1st-Nyq",
+      "mae_cm": 1.3450000000000273,
+      "rmse_cm": 1.5052408445162788,
+      "max_abs_cm": 2.7500000000000133,
+      "bias_cm": 1.315000000000035
+    },
+    {
+      "split": "Wall Cal (Cross-Target)",
+      "model": "63-ch Incoherent",
+      "mae_cm": 0.8050000000000367,
+      "rmse_cm": 0.9360822613424868,
+      "max_abs_cm": 1.600000000000068,
+      "bias_cm": 0.8050000000000367
+    },
+    {
+      "split": "Wall Cal (Cross-Target)",
+      "model": "63-ch Huber WLS-TOA",
+      "mae_cm": 0.8753870185218238,
+      "rmse_cm": 0.9890240286046269,
+      "max_abs_cm": 1.5819818984310174,
+      "bias_cm": 0.8753870185218238
+    },
+    {
+      "split": "Wall Cal (Cross-Target)",
+      "model": "63-ch Coherent 2nd-Nyq (Main)",
+      "mae_cm": 0.6650000000000371,
+      "rmse_cm": 0.8469061341140781,
+      "max_abs_cm": 1.5000000000000568,
+      "bias_cm": 0.6650000000000371
+    },
+    {
+      "split": "Wall Test (Cross-Target)",
+      "model": "Single-ch (Uncal)",
+      "mae_cm": 1.5000000000000402,
+      "rmse_cm": 1.7646529403823648,
+      "max_abs_cm": 3.550000000000053,
+      "bias_cm": 1.5000000000000402
+    },
+    {
+      "split": "Wall Test (Cross-Target)",
+      "model": "Single-ch (Cal+SVD)",
+      "mae_cm": 1.5800000000000316,
+      "rmse_cm": 1.8973665961010628,
+      "max_abs_cm": 2.950000000000097,
+      "bias_cm": 1.4500000000000435
+    },
+    {
+      "split": "Wall Test (Cross-Target)",
+      "model": "63-ch Coherent 1st-Nyq",
+      "mae_cm": 1.2000000000000393,
+      "rmse_cm": 1.3485177047410575,
+      "max_abs_cm": 2.550000000000013,
+      "bias_cm": 1.2000000000000393
+    },
+    {
+      "split": "Wall Test (Cross-Target)",
+      "model": "63-ch Incoherent",
+      "mae_cm": 0.8050000000000418,
+      "rmse_cm": 0.9250675651000216,
+      "max_abs_cm": 1.850000000000085,
+      "bias_cm": 0.8050000000000418
+    },
+    {
+      "split": "Wall Test (Cross-Target)",
+      "model": "63-ch Huber WLS-TOA",
+      "mae_cm": 0.8701172384814349,
+      "rmse_cm": 1.0103863760681238,
+      "max_abs_cm": 1.92387962983116,
+      "bias_cm": 0.8701172384814349
+    },
+    {
+      "split": "Wall Test (Cross-Target)",
+      "model": "63-ch Coherent 2nd-Nyq (Main)",
+      "mae_cm": 0.6250000000000377,
+      "rmse_cm": 0.7682772936902822,
+      "max_abs_cm": 1.7000000000000792,
+      "bias_cm": 0.60500000000004
+    }
+  ],
+  "ranging_wall_within_target": [
+    {
+      "split": "Wall Test (Within-Target)",
+      "model": "Single-ch (Uncal)",
+      "mae_cm": 0.7350000000000007,
+      "rmse_cm": 0.9517089891347996,
+      "max_abs_cm": 1.800000000000046,
+      "bias_cm": -0.22499999999995693
+    },
+    {
+      "split": "Wall Test (Within-Target)",
+      "model": "Single-ch (Cal+SVD)",
+      "mae_cm": 1.0950000000000049,
+      "rmse_cm": 1.250499900039976,
+      "max_abs_cm": 2.349999999999952,
+      "bias_cm": -0.29499999999996085
+    },
+    {
+      "split": "Wall Test (Within-Target)",
+      "model": "63-ch Coherent 1st-Nyq",
+      "mae_cm": 0.5350000000000099,
+      "rmse_cm": 0.6385530518289224,
+      "max_abs_cm": 1.0500000000000842,
+      "bias_cm": 0.4050000000000398
+    },
+    {
+      "split": "Wall Test (Within-Target)",
+      "model": "63-ch Incoherent",
+      "mae_cm": 0.3700000000000103,
+      "rmse_cm": 0.49295030175467025,
+      "max_abs_cm": 1.1000000000000787,
+      "bias_cm": 0.09000000000003894
+    },
+    {
+      "split": "Wall Test (Within-Target)",
+      "model": "63-ch Huber WLS-TOA",
+      "mae_cm": 0.403525211534172,
+      "rmse_cm": 0.5151682548825235,
+      "max_abs_cm": 1.075498069526759,
+      "bias_cm": 0.06379134958187371
+    },
+    {
+      "split": "Wall Test (Within-Target)",
+      "model": "63-ch Coherent 2nd-Nyq (Main)",
+      "mae_cm": 0.3850000000000042,
+      "rmse_cm": 0.515994186013774,
+      "max_abs_cm": 1.1000000000000787,
+      "bias_cm": 0.015000000000038316
+    }
+  ]
+}
