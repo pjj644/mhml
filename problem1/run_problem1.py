@@ -219,8 +219,11 @@ def _plot_calibration_heatmaps_and_channels(
         )
 
     for label, cid, col in rep_specs:
-        ax_amp.plot(f_ghz, np.abs(H_raw[cid, work_mask]), ls="--", lw=1.3, color=col, alpha=0.65, label=f"{label} 校准前")
-        ax_amp.plot(f_ghz, np.abs(H_after[cid, work_mask]), ls="-", lw=1.8, color=col, label=f"{label} 校准后" if cid != rep_specs[0][1] else None)
+        if cid == rep_specs[0][1]:
+            ax_amp.plot(f_ghz, np.abs(H_after[cid, work_mask]), ls="-", lw=1.8, color=col, label=f"{label} 恒为1")
+        else:
+            ax_amp.plot(f_ghz, np.abs(H_raw[cid, work_mask]), ls="--", lw=1.3, color=col, alpha=0.65, label=f"{label} 校准前")
+            ax_amp.plot(f_ghz, np.abs(H_after[cid, work_mask]), ls="-", lw=1.8, color=col, label=f"{label} 校准后")
 
         ph_before = np.unwrap(np.angle(H_raw[cid, work_mask]))
         ph_after = np.unwrap(np.angle(H_after[cid, work_mask]))
@@ -418,7 +421,7 @@ def _plot_direct_wave_suppression(
     axes[2].set_title("直射波抑制比 (DWSR) 与信杂比 (TCR) 对比")
     axes[2].set_xticks(x, short_names, fontsize=8.2)
     axes[2].set_ylabel("分贝 (dB)")
-    axes[2].set_ylim(0, 46)
+    axes[2].set_ylim(0, 48.5)
     axes[2].grid(True, axis="y", alpha=0.3)
     axes[2].legend(fontsize=7.2)
 
@@ -454,7 +457,7 @@ def _plot_ranging_results(ranging_res: dict[str, Any], out_path: Path) -> None:
     split_styles = [
         ("Metal Cal", "o", "#1b9e77", "金属板 校准集 (n=10)"),
         ("Metal Test", "s", "#377eb8", "金属板 检验集 (n=10)"),
-        ("Wall Cal (Cross-Target)", "^", "#ff7f00", "墙体 跨目标校准组 (n=10)"),
+        ("Wall Cal (Cross-Target)", "^", "#ff7f00", "墙体 跨目标校准集 (n=10)"),
         ("Wall Test (Cross-Target)", "D", "#e41a1c", "墙体 跨目标检验集 (n=10)"),
     ]
     d_line = np.linspace(38, 126, 100)
@@ -492,6 +495,7 @@ def _plot_ranging_results(ranging_res: dict[str, Any], out_path: Path) -> None:
     axes[2].set_title("检验集测距模型消融对比 (RMSE, cm)")
     axes[2].set_xticks(x, short_m, fontsize=8)
     axes[2].set_ylabel("均方根误差 RMSE (cm)")
+    axes[2].set_ylim(0, 2.25)
     axes[2].grid(True, axis="y", alpha=0.3)
     axes[2].legend(fontsize=8)
 

@@ -706,7 +706,7 @@ def plot_wall_3d_results(
             ys = -(wall.a * (xs / 100.0) + wall.c * (z_cm[iz] / 100.0) + wall.d_m) / wall.b * 100.0
             ax.plot(xs, ys, color=color, lw=2.0, label=lbl)
         # Fig 5(b) ground truth reference
-        ax.plot([25, 106], [37, 56], "w--", lw=1.2, alpha=0.85, label="参考真值")
+        ax.plot([25, 106], [37, 56], "w--", lw=1.2, alpha=0.85, label="题图5(b)标称位置")
         ax.plot([-20, 140], [200, 200], "w--", lw=1.2, alpha=0.85)
         ax.set_title(f"水平切片 xOy (z = {z_cm[iz]:.1f} cm)")
         ax.set_xlabel("x (cm)")
@@ -726,7 +726,7 @@ def plot_wall_3d_results(
         vmin=-30,
         vmax=0,
     )
-    ax.plot([25, 106], [37, 56], "w--", lw=1.2, label="图5(b)参考位置")
+    ax.plot([25, 106], [37, 56], "w--", lw=1.2, label="题图 5(b) 参考位置")
     ax.plot([-20, 140], [200, 200], "w--", lw=1.2)
     ax.set_title("xOy 最大值投影 (MIP over z)")
     ax.set_xlabel("x (cm)")
@@ -735,7 +735,7 @@ def plot_wall_3d_results(
 
     # Bottom-middle: Stacked dual yOz slices (V2-O4):
     #   Top: unoccluded wing x=0.0 cm showing crisp vertical Back Wall B
-    #   Bottom: occluded center x=65.5 cm showing Wall A, cavity multipath, attenuated Wall B & SIMO band
+    #   Bottom: occluded slice x=35.5 cm showing Wall A, +114 cm feeder ghost, attenuated Wall B & SIMO band
     sub_gs = gs[1, 1].subgridspec(2, 1, hspace=0.45)
     ax_yoz_wing = fig.add_subplot(sub_gs[0, 0])
     ax_yoz_mid = fig.add_subplot(sub_gs[1, 0])
@@ -758,7 +758,7 @@ def plot_wall_3d_results(
     ax_yoz_wing.set_ylabel("z (cm)", fontsize=8.5)
     ax_yoz_wing.legend(loc="lower left", fontsize=6.8, framealpha=0.72)
 
-    ix_mid = int(np.argmin(np.abs(x_cm - 65.0)))
+    ix_mid = int(np.argmin(np.abs(x_cm - 35.5)))
     ax_yoz_mid.imshow(
         vol_db[ix_mid, :, :].T,
         origin="lower",
@@ -776,7 +776,7 @@ def plot_wall_3d_results(
     ax_yoz_mid.axvspan(150.0, 174.0, color="yellow", alpha=0.14, label="墙A +114cm馈线虚像")
     ax_yoz_mid.axhline(40.5, color="w", ls=":", lw=0.9, alpha=0.8)
     ax_yoz_mid.axhline(65.0, color="w", ls=":", lw=0.9, alpha=0.8)
-    ax_yoz_mid.set_title(f"遮挡中段纵剖面 yOz (x = {x_cm[ix_mid]:.1f} cm)", fontsize=9.5)
+    ax_yoz_mid.set_title(f"遮挡区纵剖面 yOz (x = {x_cm[ix_mid]:.1f} cm)", fontsize=9.5)
     ax_yoz_mid.set_xlabel("y (cm)")
     ax_yoz_mid.set_ylabel("z (cm)", fontsize=8.5)
     ax_yoz_mid.legend(loc="lower left", fontsize=6.6, framealpha=0.72)
@@ -803,27 +803,30 @@ def plot_wall_3d_results(
     cax = fig.add_subplot(gs[:, 3])
     cbar = fig.colorbar(im_last, cax=cax)
     cbar.set_label("归一化三维相干幅度 (dB)")
-    fig.suptitle("问题 3.1：墙体全阵列 3D CF-BP 多视角切片与平面拟合", fontsize=14, fontweight="bold", y=0.98)
+    fig.suptitle("墙体全阵列 3D CF-BP 多视角切片与平面拟合", fontsize=14, fontweight="bold", y=0.98)
     p1 = out_path / "wall_3d_multiview.png"
     fig.savefig(p1, bbox_inches="tight")
     plt.close(fig)
     saved.append(p1)
 
     # 2. 3D Scatter + Fitted Planes Figure
-    fig = plt.figure(figsize=(11, 8), dpi=200)
+    fig = plt.figure(figsize=(10.8, 7.8), dpi=200)
     ax3d = fig.add_subplot(111, projection="3d")
     pts_a = analysis.front_points_m * 100.0
     pts_b = analysis.back_points_m * 100.0
     ax3d.scatter(
         pts_a[:, 0], pts_a[:, 1], pts_a[:, 2],
         c=analysis.front_weights / (np.max(analysis.front_weights) + 1e-18),
-        cmap="Blues", s=14, alpha=0.75, label="前墙 A 局部脊点云",
+        cmap="Blues", s=14, alpha=0.75,
     )
     ax3d.scatter(
         pts_b[:, 0], pts_b[:, 1], pts_b[:, 2],
         c=analysis.back_weights / (np.max(analysis.back_weights) + 1e-18),
-        cmap="Oranges", s=14, alpha=0.75, label="后墙 B 局部脊点云",
+        cmap="Oranges", s=14, alpha=0.75,
     )
+    # Solid-color legend proxies so legend dots stay crisp instead of pale cmap minimum
+    ax3d.scatter([], [], [], c="#1f77b4", s=26, alpha=0.92, label="前墙 A 局部脊点云")
+    ax3d.scatter([], [], [], c="#e6550d", s=26, alpha=0.92, label="后墙 B 局部脊点云")
 
     for wall, color in ((analysis.front_wall, "#1f77b4"), (analysis.back_wall, "#d62728")):
         xg = np.linspace(wall.bbox_cm["x_min_cm"], wall.bbox_cm["x_max_cm"], 12)
@@ -837,14 +840,15 @@ def plot_wall_3d_results(
     ax3d.set_xlim(x_cm[0], x_cm[-1])
     ax3d.set_ylim(0, y_cm[-1])
     ax3d.set_zlim(z_cm[0], z_cm[-1])
-    ax3d.set_xlabel("x (cm)")
-    ax3d.set_ylabel("y (cm)")
-    ax3d.set_zlabel("z (cm)")
+    ax3d.set_xlabel("x (cm)", labelpad=8)
+    ax3d.set_ylabel("y (cm)", labelpad=8)
+    ax3d.set_zlabel("z (cm)", labelpad=6)
     ax3d.view_init(elev=24, azim=-58)
-    ax3d.set_title("墙体三维点云提取与 RANSAC 空间平面重建")
+    ax3d.set_title("墙体三维点云提取与 RANSAC 空间平面重建", pad=10)
     ax3d.legend(loc="upper left", fontsize=9)
+    fig.subplots_adjust(left=0.02, right=0.88, bottom=0.04, top=0.93)
     p2 = out_path / "wall_3d_scatter_planes.png"
-    fig.savefig(p2, bbox_inches="tight")
+    fig.savefig(p2, pad_inches=0.25)
     plt.close(fig)
     saved.append(p2)
 

@@ -1000,14 +1000,14 @@ def plot_metal_3d_results(
     ax.set_xlabel("x (cm)")
     ax.set_ylabel("z (cm)")
     fig.colorbar(im, ax=axes.ravel().tolist(), shrink=0.85, pad=0.02, label="归一化三维相干幅度 (dB)")
-    fig.suptitle("问题 3.2：金属柱与金属铲全阵列 3D CF-BP 多视角切片", fontsize=14, fontweight="bold")
+    fig.suptitle("金属柱与金属铲全阵列 3D CF-BP 多视角切片", fontsize=14, fontweight="bold")
     p1 = out_path / "metal_3d_multiview.png"
     fig.savefig(p1, bbox_inches="tight")
     plt.close(fig)
     saved.append(p1)
 
     # 2. 3D Scatter + Bounding Boxes + Background Wall
-    fig = plt.figure(figsize=(11, 8), dpi=200)
+    fig = plt.figure(figsize=(10.8, 7.8), dpi=200)
     ax3d = fig.add_subplot(111, projection="3d")
     colors = ["#1f77b4", "#ff7f0e", "#2ca02c"]
     for i, t in enumerate(analysis.targets):
@@ -1044,14 +1044,15 @@ def plot_metal_3d_results(
     ax3d.set_xlim(x_cm[0], x_cm[-1])
     ax3d.set_ylim(0, y_cm[-1])
     ax3d.set_zlim(z_cm[0], z_cm[-1])
-    ax3d.set_xlabel("x (cm)")
-    ax3d.set_ylabel("y (cm)")
-    ax3d.set_zlabel("z (cm)")
+    ax3d.set_xlabel("x (cm)", labelpad=8)
+    ax3d.set_ylabel("y (cm)", labelpad=8)
+    ax3d.set_zlabel("z (cm)", labelpad=6)
     ax3d.view_init(elev=28, azim=-55)
-    ax3d.set_title("金属柱与金属铲三维分割聚类及 -6 dB 包围盒定位")
+    ax3d.set_title("金属柱与金属铲三维分割聚类及 -6 dB 包围盒定位", pad=10)
     ax3d.legend(loc="upper left", fontsize=8)
+    fig.subplots_adjust(left=0.02, right=0.88, bottom=0.04, top=0.93)
     p2 = out_path / "metal_3d_segmentation.png"
-    fig.savefig(p2, bbox_inches="tight")
+    fig.savefig(p2, pad_inches=0.25)
     plt.close(fig)
     saved.append(p2)
 
@@ -1064,6 +1065,7 @@ def plot_metal_3d_results(
     ax_z = axes[0]
     ax_z.axvspan(0.55, 1.35, color="#C8E6C9", alpha=0.35, label="无量纲上尾带 $\\tilde{z}\\in[+0.55,+1.35]$")
     ax_z.axvspan(-1.35, -0.55, color="#FFCCBC", alpha=0.35, label="无量纲下尾带 $\\tilde{z}\\in[-1.35,-0.55]$")
+    pillar_z_cap: float | None = None
     for i, t in enumerate(analysis.targets):
         ix = int(np.argmin(np.abs(x_cm - t.centroid_x_cm)))
         iy = int(np.argmin(np.abs(y_cm - t.centroid_y_cm)))
@@ -1073,6 +1075,9 @@ def plot_metal_3d_results(
         z_prof_norm = z_prof / (float(np.max(z_prof)) + 1e-18)
         z_pk_p = float(z_cm[int(np.argmax(z_prof))])
         z_tilde = (z_cm - z_pk_p) / max(t.z_psf_cm, 1e-6)
+        z_cap_t = min(1.35, float(np.max(z_tilde)), float(-np.min(z_tilde)))
+        if "柱" in t.semantic_label and z_cap_t < 1.34:
+            pillar_z_cap = z_cap_t
         ax_z.plot(
             z_tilde,
             z_prof_norm,
@@ -1085,15 +1090,18 @@ def plot_metal_3d_results(
                 f"上下尾对称比 $S_{{ul}}$={t.z_psf_upper_lower_ratio_cf:.2f} | 综合分={t.pillar_continuity_score:.2f}"
             ),
         )
+    if pillar_z_cap is not None:
+        ax_z.axvline(pillar_z_cap, color="#1f77b4", ls="--", lw=1.1, alpha=0.8, label=f"金属柱对称截断 $\\pm z_{{\\mathrm{{cap}}}}=\\pm{pillar_z_cap:.2f}$")
+        ax_z.axvline(-pillar_z_cap, color="#1f77b4", ls="--", lw=1.1, alpha=0.8)
     ax_z.axvline(0.0, color="k", ls=":", lw=1.0)
     ax_z.axhline(0.50, color="gray", ls="--", lw=1.0, label="-6 dB 阈值 (0.50)")
-    ax_z.set_title("PSF 归一化无量纲高度剖面与距离无关判别 (V2-C2)")
+    ax_z.set_title("PSF 归一化无量纲高度剖面与距离无关判别")
     ax_z.set_xlabel("无量纲高度坐标 $\\tilde{z} = (z - z_{\\mathrm{pk}}) / \\Delta z_{\\mathrm{PSF}}(y)$")
     ax_z.set_ylabel("归一化 3D CF-BP 幅度")
     ax_z.set_xlim(-1.8, 1.8)
     ax_z.set_ylim(0, 1.08)
     ax_z.grid(True, alpha=0.3)
-    ax_z.legend(fontsize=6.9, loc="upper right")
+    ax_z.legend(fontsize=6.6, loc="upper right")
 
     for panel_idx, key in enumerate(fista_keys, start=1):
         ax_f = axes[panel_idx]
