@@ -25,6 +25,14 @@ __pycache__/
 *.fdb_latexmk
 *.synctex.gz
 
+# LaTeX auxiliary build files
+paper/*.aux
+paper/*.out
+paper/*.toc
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.synctex.gz
+
 # OS & IDE files
 .DS_Store
 Thumbs.db

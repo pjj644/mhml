@@ -472,7 +472,7 @@ $\mathbf{4.5}$ \textbf{(实心砖)} & $(55.0, 211.5)$ & $\mathbf{-4.13\text{ dB}
 由 $B=1.4\text{ GHz}$ 与 $\lambda_c=9.993\text{ cm}$，系统理论空间分辨率先验界为：距离向 $\Delta y=c/(2B)=10.71\text{ cm}$（汉明窗展宽 $14.24\text{ cm}$）；墙体参考距 $y=1.50\text{ m}$ 处方位/高度向分别为 $\Delta x=4.68\text{ cm}$、$\Delta z=30.59\text{ cm}$；金属铲（$0.80\text{ m}$）与金属柱（$1.45\text{ m}$）处分别为 $\Delta x=3.07 / 5.57\text{ cm}$、$\Delta z=16.32 / 29.57\text{ cm}$。此外，受固定发射高度 $z_t=54.5\text{ cm}$ 约束，光滑竖直墙面与竖直金属柱的 SIMO 镜面反射覆盖高度带物理受限于 $z_{\text{spec}}=(z_t+z_r)/2\in[40.5,65.0]\text{ cm}$。
 
 \subsection{问题 3.1：墙体场景无偏三维平面重建与 3D vs 2D 统一口径对比}
-严格复用问题 2 物理增益参数（$\gamma=1.0, \beta=0.60\text{ m}^{-1}, r_{\max}=2.80\text{ m}$）。为避免相干因子在上下边缘压低幅值引入虚假倾角偏置，三维墙体脊点云严格从\textbf{纯去增益 $|V_{\text{BP}}|/G(y)$} 提取并经 MSAC-RANSAC + 加权 SVD 拟合空间平面，结果见表 \ref{tab:p3_wall_planes} 与图 \ref{fig:p3_wall_multi}。
+严格复用问题 2 物理增益参数（$\gamma=1.0, \beta=0.60\text{ m}^{-1}, r_{\max}=2.80\text{ m}$）。为避免相干因子在上下边缘压低幅值引入虚假倾角偏置，三维墙体脊点云严格从\textbf{纯去增益 $|V_{\text{BP}}|/G(y)$} 提取并经 MSAC-RANSAC + 加权 SVD 拟合空间平面，结果见表 \ref{tab:p3_wall_planes}、三维空间平面重建图 \ref{fig:p3_wall_3d} 及多视角正交切片图 \ref{fig:p3_wall_multi}。
 
 \begin{table}[H]
 \centering
@@ -493,8 +493,15 @@ $\mathbf{4.5}$ \textbf{(实心砖)} & $(55.0, 211.5)$ & $\mathbf{-4.13\text{ dB}
 
 \begin{figure}[H]
     \centering
+    \includegraphics[width=0.64\textwidth]{wall_3d_scatter_planes.png}
+    \caption{墙体三维脊点云提取与 RANSAC 空间平面重建（蓝色倾斜前墙 A、红色竖直后墙 B 及其遮挡阴影缺口）}
+    \label{fig:p3_wall_3d}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
     \includegraphics[width=0.96\textwidth]{wall_3d_multiview.png}
-    \caption{墙体全阵列 3D CF-BP 多视角切片（含精确 $z=54.5\text{ cm}$ 共面层、无遮挡/遮挡双 $yOz$ 纵剖面及墙 A $+114\text{ cm}$ 馈线虚像标注）}
+    \caption{墙体全阵列 3D CF-BP 多视角正交切片（含精确 $z=54.5\text{ cm}$ 共面层、无遮挡/遮挡双 $yOz$ 纵剖面及墙 A $+114\text{ cm}$ 馈线虚像标注）}
     \label{fig:p3_wall_multi}
 \end{figure}
 
