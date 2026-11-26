@@ -1,0 +1,23 @@
+# Raw large binary radar measurement datasets (~800 MB)
+*.dat
+附件/附件2-测距数据/
+附件/附件3-成像数据/
+
+# Python caches & temporary artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Large intermediate 3D voxel dumps & temporary files
+**/outputs/*.npy
+**/outputs/*volume*.npz
+*.tmp
+*.log
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
