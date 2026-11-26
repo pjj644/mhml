@@ -1,0 +1,14 @@
+{
+  "dataset": "real_33_wall_groups",
+  "y_b_unoccluded_cm": 206.29361048338563,
+  "y_b_occluded_cm": 219.8847614439858,
+  "apparent_range_shift_cm": 13.591150960600174,
+  "one_way_excess_delay_ns": 0.4533519972874092,
+  "two_way_excess_delay_ns": 0.9067039945748184,
+  "shadow_attenuation_db": -10.74338578654346,
+  "eps_r_first_order": 5.130741121914181,
+  "eps_r_snell": 5.205687131904969,
+  "post_compensation_apparent_shift_cm": -0.0005217340755052646,
+  "shadow_attenuation_full_30_95_db": -9.269718601312025,
+  "y_b_occluded_full_30_95_cm": 202.105488478176
+}

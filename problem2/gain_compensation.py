@@ -1,0 +1,464 @@
+"""Physics-driven far-range gain compensation, AGC/SEC baselines, metrics, and optimization."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+import numpy as np
+
+from common.config import C_LIGHT
+
+
+@dataclass(frozen=True)
+class GainParams:
+    """Parameters for the 3-part physics-driven range gain function G(r).
+
+    G(r) = (r / r0_m)**gamma
+           * exp(beta_per_m * max(0, r - r_cut_m))
+           / (1 + (r / r_max_m)**p)
+    """
+
+    r0_m: float = 0.50
+    gamma: float = 1.35
+    beta_per_m: float = 1.10
+    r_cut_m: float = 0.75
+    r_max_m: float = 2.40
+    p: float = 6.0
+    r_min_m: float = 0.15
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize parameters with explicit SI (m) and cm units for cross-module reuse."""
+        d = asdict(self)
+        d.update(
+            {
+                "r0_cm": self.r0_m * 100.0,
+                "beta_per_cm": self.beta_per_m / 100.0,
+                "r_cut_cm": self.r_cut_m * 100.0,
+                "r_max_cm": self.r_max_m * 100.0,
+                "r_min_cm": self.r_min_m * 100.0,
+                "formula": (
+                    "G(r) = (r/r0)**gamma * exp(beta * max(0, r - r_cut)) "
+                    "/ (1 + (r/r_max)**p)"
+                ),
+            }
+        )
+        return d
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> GainParams:
+        """Load GainParams from dictionary (supports either *_m or *_cm keys)."""
+        r0_m = float(data["r0_m"]) if "r0_m" in data else float(data.get("r0_cm", 50.0)) / 100.0
+        beta_per_m = (
+            float(data["beta_per_m"])
+            if "beta_per_m" in data
+            else float(data.get("beta_per_cm", 0.011)) * 100.0
+        )
+        r_cut_m = (
+            float(data["r_cut_m"])
+            if "r_cut_m" in data
+            else float(data.get("r_cut_cm", 75.0)) / 100.0
+        )
+        r_max_m = (
+            float(data["r_max_m"])
+            if "r_max_m" in data
+            else float(data.get("r_max_cm", 240.0)) / 100.0
+        )
+        r_min_m = (
+            float(data["r_min_m"])
+            if "r_min_m" in data
+            else float(data.get("r_min_cm", 15.0)) / 100.0
+        )
+        return cls(
+            r0_m=r0_m,
+            gamma=float(data.get("gamma", 1.35)),
+            beta_per_m=beta_per_m,
+            r_cut_m=r_cut_m,
+            r_max_m=r_max_m,
+            p=float(data.get("p", 6.0)),
+            r_min_m=r_min_m,
+        )
+
+
+def save_gain_params(
+    params: GainParams,
+    out_path: str | Path,
+    extra_metrics: dict[str, Any] | None = None,
+) -> Path:
+    """Export gain parameters (and optional optimization metrics) to JSON."""
+    path = Path(out_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload: dict[str, Any] = params.to_dict()
+    if extra_metrics is not None:
+        payload["metrics"] = extra_metrics
+    path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def load_gain_params(in_path: str | Path) -> GainParams:
+    """Load GainParams from a JSON file."""
+    data = json.loads(Path(in_path).read_text(encoding="utf-8"))
+    return GainParams.from_dict(data)
+
+
+def compute_none_gain(r_m: np.ndarray | float) -> np.ndarray:
+    """No-gain baseline: G(r) = 1."""
+    r_arr = np.asarray(r_m, dtype=np.float64)
+    return np.ones_like(r_arr, dtype=np.float64)
+
+
+def compute_sec_gain(
+    r_m: np.ndarray | float,
+    params: GainParams | None = None,
+) -> np.ndarray:
+    """Pure Geometric Spherical Expansion Compensation (SEC): (r / r0)**gamma with beta = 0."""
+    cfg = params if params is not None else GainParams()
+    r_eff = np.maximum(np.asarray(r_m, dtype=np.float64), cfg.r_min_m)
+    return (r_eff / cfg.r0_m) ** cfg.gamma
+
+
+def compute_physics_gain(
+    r_m: np.ndarray | float,
+    params: GainParams | None = None,
+) -> np.ndarray:
+    """3-part physics-driven gain function G(r) combining spreading, wall loss, and noise rolloff."""
+    cfg = params if params is not None else GainParams()
+    r_eff = np.maximum(np.asarray(r_m, dtype=np.float64), cfg.r_min_m)
+    spherical = (r_eff / cfg.r0_m) ** cfg.gamma
+    through_wall = np.exp(cfg.beta_per_m * np.maximum(0.0, r_eff - cfg.r_cut_m))
+    noise_rolloff = 1.0 / (1.0 + (r_eff / cfg.r_max_m) ** cfg.p)
+    return spherical * through_wall * noise_rolloff
+
+
+def compute_agc_range_gain(
+    mf_upsampled: np.ndarray,
+    tau0_sys_s: float,
+    upsample: int,
+    fs: float,
+    r_grid_m: np.ndarray | None = None,
+    window_m: float = 0.30,
+    eps_rel: float = 0.05,
+    max_gain: float = 25.0,
+    r0_m: float = 0.50,
+    r_min_m: float = 0.15,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Compute Sliding-Window Adaptive Gain Control (AGC) curve G_AGC(r) from trace power.
+
+    Parameters
+    ----------
+    mf_upsampled : ndarray of shape (..., N_up)
+        Analytic matched-filter signals across survey positions and channels.
+    tau0_sys_s : float
+        Calibrated system zero delay offset (seconds).
+    upsample : int
+        Upsampling factor relative to FS.
+    fs : float
+        Sampling rate (Hz).
+    r_grid_m : ndarray, optional
+        One-way range axis (meters). Defaults to 0.05..2.60 m in 0.01 m steps.
+
+    Returns
+    -------
+    r_grid_m : ndarray (M,)
+    agc_gain : ndarray (M,) normalized so G_AGC(r0_m) == 1.0 (clamped to [0.1, max_gain]).
+    """
+    if r_grid_m is None:
+        r_grid_m = np.linspace(0.05, 2.60, 256, dtype=np.float64)
+    else:
+        r_grid_m = np.asarray(r_grid_m, dtype=np.float64)
+
+    n_up = mf_upsampled.shape[-1]
+    tau_s = tau0_sys_s + 2.0 * r_grid_m / C_LIGHT
+    idx = np.rint(tau_s * (fs * upsample)).astype(np.int64) % n_up
+    flat = mf_upsampled.reshape(-1, n_up)
+    # Mean squared magnitude across all traces at each range bin
+    power_r = np.mean(np.abs(flat[:, idx]) ** 2, axis=0)
+
+    dr = float(np.median(np.diff(r_grid_m))) if r_grid_m.size > 1 else 0.01
+    win_bins = max(3, int(round(window_m / max(dr, 1e-4))))
+    if win_bins % 2 == 0:
+        win_bins += 1
+    kernel = np.hanning(win_bins + 2)[1:-1]
+    kernel /= np.sum(kernel)
+
+    pad = win_bins // 2
+    power_pad = np.pad(power_r, (pad, pad), mode="edge")
+    smooth_power = np.convolve(power_pad, kernel, mode="valid")
+    rms_r = np.sqrt(np.maximum(smooth_power, 0.0))
+
+    rms_ref = float(np.max(rms_r)) + 1e-30
+    raw_gain = 1.0 / np.maximum(rms_r, eps_rel * rms_ref)
+
+    # Normalize to 1.0 at r0_m for fair amplitude comparison with G(r)
+    g_at_r0 = float(np.interp(r0_m, r_grid_m, raw_gain))
+    agc_gain = raw_gain / max(g_at_r0, 1e-30)
+    agc_gain[r_grid_m < r_min_m] = float(np.interp(r_min_m, r_grid_m, agc_gain))
+    agc_gain = np.clip(agc_gain, 0.1, max_gain)
+    return r_grid_m, agc_gain
+
+
+def compute_gain_curve(
+    r_m: np.ndarray | float,
+    mode: str = "physics",
+    params: GainParams | None = None,
+    agc_table: tuple[np.ndarray, np.ndarray] | None = None,
+) -> np.ndarray:
+    """Unified dispatcher for gain modes: 'none', 'sec', 'agc', 'physics'."""
+    key = mode.strip().lower()
+    r_arr = np.asarray(r_m, dtype=np.float64)
+    if key == "none":
+        return compute_none_gain(r_arr)
+    if key == "sec":
+        return compute_sec_gain(r_arr, params=params)
+    if key == "physics":
+        return compute_physics_gain(r_arr, params=params)
+    if key == "agc":
+        if agc_table is None:
+            raise ValueError("agc_table=(r_grid_m, agc_gain) must be provided for mode='agc'")
+        r_grid, g_grid = agc_table
+        return np.interp(r_arr, r_grid, g_grid, left=float(g_grid[0]), right=float(g_grid[-1]))
+    raise ValueError(f"Unknown gain mode {mode!r}; expected 'none', 'sec', 'agc', or 'physics'")
+
+
+def _wall_a_front_y_cm(x_cm: np.ndarray) -> np.ndarray:
+    """Fig 5(b) ground-truth front surface y(x) for tilted Front Wall A: (25, 37) -> (106, 56) cm."""
+    slope = (56.0 - 37.0) / (106.0 - 25.0)
+    return 37.0 + slope * (x_cm - 25.0)
+
+
+def build_wall_roi_masks(
+    x_cm: np.ndarray,
+    y_cm: np.ndarray,
+    wall_a_x_span: tuple[float, float] = (20.0, 110.0),
+    wall_a_dy_span: tuple[float, float] = (-8.0, 18.0),
+    wall_b_y_span: tuple[float, float] = (186.0, 238.0),
+    clutter_y_span: tuple[float, float] = (95.0, 175.0),
+    sidelobe_a_y_span: tuple[float, float] = (78.0, 130.0),
+    far_noise_y_span: tuple[float, float] = (242.0, 250.0),
+) -> dict[str, np.ndarray]:
+    """Construct boolean `(Ny, Nx)` masks for Wall A, Wall B, cavity clutter, and sidelobe regions."""
+    xx, yy = np.meshgrid(x_cm, y_cm)
+    y_a_gt = _wall_a_front_y_cm(xx)
+    dy_a = yy - y_a_gt
+
+    mask_a = (
+        (xx >= wall_a_x_span[0])
+        & (xx <= wall_a_x_span[1])
+        & (dy_a >= wall_a_dy_span[0])
+        & (dy_a <= wall_a_dy_span[1])
+    )
+    mask_b = (yy >= wall_b_y_span[0]) & (yy <= wall_b_y_span[1])
+    mask_b_wings = mask_b & ((xx <= 15.0) | (xx >= 115.0))
+    mask_b_occluded = mask_b & (xx >= 35.0) & (xx <= 95.0)
+    mask_clutter = (
+        (xx >= -15.0)
+        & (xx <= 135.0)
+        & (yy >= clutter_y_span[0])
+        & (yy <= clutter_y_span[1])
+    )
+    mask_sidelobe_a = (
+        (xx >= 15.0)
+        & (xx <= 115.0)
+        & (yy >= sidelobe_a_y_span[0])
+        & (yy <= sidelobe_a_y_span[1])
+    )
+    mask_far_noise = (yy >= far_noise_y_span[0]) & (yy <= far_noise_y_span[1])
+    return {
+        "wall_a": mask_a,
+        "wall_b": mask_b,
+        "wall_b_wings": mask_b_wings,
+        "wall_b_occluded": mask_b_occluded,
+        "clutter": mask_clutter,
+        "sidelobe_a": mask_sidelobe_a,
+        "far_noise": mask_far_noise,
+    }
+
+
+def _top_quantile_mean(vals: np.ndarray, q: float = 0.90) -> float:
+    """Mean of samples at or above quantile `q` (focuses on ridge/mainlobe within ROI)."""
+    if vals.size == 0:
+        return 0.0
+    thresh = float(np.quantile(vals, q))
+    sel = vals[vals >= thresh]
+    return float(np.mean(sel)) if sel.size > 0 else float(np.mean(vals))
+
+
+def evaluate_wall_image_metrics(
+    img_mag: np.ndarray,
+    x_cm: np.ndarray,
+    y_cm: np.ndarray,
+    baseline_sidelobe_a_rel_db: float | None = None,
+    masks: dict[str, np.ndarray] | None = None,
+) -> dict[str, float]:
+    """Compute quantitative 2D wall imaging metrics for gain ablation and optimization.
+
+    Metrics:
+    - Back/Front Wall Amplitude Ratio (peak & top-10% ridge mean, linear and dB)
+    - Back Wall SCR (dB): 20 * log10(peak_B / clutter_rms) and top10 version
+    - Back Wall CNR (linear & dB): (mean_top10_B - clutter_mean) / clutter_std
+    - Front Wall Sidelobe Level & Rise (dB) relative to Wall A peak
+    - Far-range noise relative level (dB) and through-wall shadow attenuation (dB)
+    """
+    img = np.abs(np.asarray(img_mag, dtype=np.float64))
+    if masks is None:
+        masks = build_wall_roi_masks(x_cm, y_cm)
+
+    eps = 1e-18
+    vals_a = img[masks["wall_a"]]
+    vals_b = img[masks["wall_b"]]
+    vals_b_wings = img[masks["wall_b_wings"]]
+    vals_b_occ = img[masks["wall_b_occluded"]]
+    vals_clutter = img[masks["clutter"]]
+    vals_sl_a = img[masks["sidelobe_a"]]
+    vals_far = img[masks["far_noise"]]
+
+    peak_a = float(np.max(vals_a)) if vals_a.size else eps
+    peak_b = float(np.max(vals_b)) if vals_b.size else eps
+    peak_b_occ = float(np.max(vals_b_occ)) if vals_b_occ.size else eps
+    top10_a = _top_quantile_mean(vals_a, 0.90)
+    top10_b = _top_quantile_mean(vals_b, 0.90)
+    top10_b_wings = _top_quantile_mean(vals_b_wings, 0.90)
+    top10_b_occ = _top_quantile_mean(vals_b_occ, 0.90)
+
+    clutter_rms = float(np.sqrt(np.mean(vals_clutter**2))) if vals_clutter.size else eps
+    clutter_mean = float(np.mean(vals_clutter)) if vals_clutter.size else 0.0
+    clutter_std = float(np.std(vals_clutter)) if vals_clutter.size else eps
+
+    sl_a_rms = float(np.sqrt(np.mean(vals_sl_a**2))) if vals_sl_a.size else eps
+    far_rms = float(np.sqrt(np.mean(vals_far**2))) if vals_far.size else eps
+
+    ba_ratio_peak = peak_b / max(peak_a, eps)
+    ba_ratio_occ = peak_b_occ / max(peak_a, eps)
+    ba_ratio_top10 = top10_b / max(top10_a, eps)
+
+    scr_b_db = float(20.0 * np.log10(max(peak_b / max(clutter_rms, eps), 1e-12)))
+    scr_b_occ_db = float(20.0 * np.log10(max(peak_b_occ / max(clutter_rms, eps), 1e-12)))
+    scr_b_top10_db = float(20.0 * np.log10(max(top10_b / max(clutter_rms, eps), 1e-12)))
+
+    cnr_b = max((top10_b - clutter_mean) / max(clutter_std, eps), 1e-6)
+    cnr_b_db = float(20.0 * np.log10(cnr_b))
+    cnr_b_occ = max((top10_b_occ - clutter_mean) / max(clutter_std, eps), 1e-6)
+    cnr_b_occ_db = float(20.0 * np.log10(cnr_b_occ))
+
+    sidelobe_a_rel_db = float(20.0 * np.log10(max(sl_a_rms / max(peak_a, eps), 1e-12)))
+    sidelobe_rise_a_db = (
+        float(sidelobe_a_rel_db - baseline_sidelobe_a_rel_db)
+        if baseline_sidelobe_a_rel_db is not None
+        else 0.0
+    )
+    far_noise_rel_db = float(20.0 * np.log10(max(far_rms / max(peak_b, eps), 1e-12)))
+    shadow_attenuation_db = float(
+        20.0 * np.log10(max(top10_b_occ / max(top10_b_wings, eps), 1e-12))
+    )
+
+    return {
+        "peak_A": peak_a,
+        "peak_B": peak_b,
+        "peak_B_occ": peak_b_occ,
+        "top10_A": top10_a,
+        "top10_B": top10_b,
+        "top10_B_occ": top10_b_occ,
+        "ba_ratio_peak": float(ba_ratio_peak),
+        "ba_ratio_peak_db": float(20.0 * np.log10(max(ba_ratio_peak, 1e-12))),
+        "ba_ratio_occ": float(ba_ratio_occ),
+        "ba_ratio_occ_db": float(20.0 * np.log10(max(ba_ratio_occ, 1e-12))),
+        "ba_ratio_top10": float(ba_ratio_top10),
+        "ba_ratio_top10_db": float(20.0 * np.log10(max(ba_ratio_top10, 1e-12))),
+        "scr_B_db": scr_b_db,
+        "scr_B_occ_db": scr_b_occ_db,
+        "scr_B_top10_db": scr_b_top10_db,
+        "cnr_B": float(cnr_b),
+        "cnr_B_db": cnr_b_db,
+        "cnr_B_occ_db": cnr_b_occ_db,
+        "sidelobe_A_rel_db": sidelobe_a_rel_db,
+        "sidelobe_rise_A_db": sidelobe_rise_a_db,
+        "far_noise_rel_db": far_noise_rel_db,
+        "shadow_attenuation_db": shadow_attenuation_db,
+        "clutter_rms": clutter_rms,
+    }
+
+
+def optimize_gain_params(
+    render_image_fn: Callable[[GainParams], np.ndarray],
+    x_cm: np.ndarray,
+    y_cm: np.ndarray,
+    r0_m: float = 0.50,
+    gammas: tuple[float, ...] = (1.0, 1.25, 1.5),
+    betas_per_m: tuple[float, ...] = (0.0, 0.6, 1.0, 1.4, 1.8),
+    r_cuts_m: tuple[float, ...] = (0.70, 0.80),
+    r_maxs_m: tuple[float, ...] = (2.35, 2.45),
+    ps: tuple[float, ...] = (6.0,),
+    target_ba_ratio: float = 0.90,
+) -> tuple[GainParams, list[dict[str, Any]]]:
+    """Grid-optimize physics gain parameters `(gamma, beta, r_cut, r_max, p)` on 2D metrics.
+
+    Balances:
+    - High Back Wall CNR_B_dB and SCR_B_dB
+    - Balanced Back/Front wall ratio near `target_ba_ratio` (avoiding Wall B dominance or disappearance)
+    - Minimal Front Wall sidelobe rise (`sidelobe_rise_A_db`) and far-range noise
+    """
+    masks = build_wall_roi_masks(x_cm, y_cm)
+    # Baseline No-Gain sidelobe reference (r_cut high, gamma=0, beta=0, p=100 effectively G=1)
+    baseline_params = GainParams(
+        r0_m=r0_m, gamma=0.0, beta_per_m=0.0, r_cut_m=10.0, r_max_m=100.0, p=8.0
+    )
+    baseline_img = render_image_fn(baseline_params)
+    baseline_metrics = evaluate_wall_image_metrics(baseline_img, x_cm, y_cm, masks=masks)
+    sl_ref_db = baseline_metrics["sidelobe_A_rel_db"]
+
+    history: list[dict[str, Any]] = []
+    best_score = -1e18
+    best_params = GainParams(r0_m=r0_m)
+
+    for gamma in gammas:
+        for beta in betas_per_m:
+            for r_cut in r_cuts_m:
+                for r_max in r_maxs_m:
+                    for p_val in ps:
+                        cand = GainParams(
+                            r0_m=r0_m,
+                            gamma=float(gamma),
+                            beta_per_m=float(beta),
+                            r_cut_m=float(r_cut),
+                            r_max_m=float(r_max),
+                            p=float(p_val),
+                        )
+                        img = render_image_fn(cand)
+                        m = evaluate_wall_image_metrics(
+                            img,
+                            x_cm,
+                            y_cm,
+                            baseline_sidelobe_a_rel_db=sl_ref_db,
+                            masks=masks,
+                        )
+                        # Balance full & occluded Wall B contrast/SCR against B/A overshoot and sidelobes
+                        ba_target_db = 20.0 * np.log10(max(target_ba_ratio, 1e-6))
+                        ba_blend_db = 0.55 * m["ba_ratio_peak_db"] + 0.45 * m["ba_ratio_occ_db"]
+                        ba_err_db = abs(ba_blend_db - ba_target_db)
+                        overshoot_db = max(0.0, m["ba_ratio_peak_db"] - 3.5)
+                        sl_penalty = max(0.0, m["sidelobe_rise_A_db"] - 2.0)
+                        far_penalty = max(0.0, m["far_noise_rel_db"] + 15.0)
+                        score = (
+                            0.30 * m["cnr_B_db"]
+                            + 0.35 * m["cnr_B_occ_db"]
+                            + 0.25 * m["scr_B_db"]
+                            + 0.30 * m["scr_B_occ_db"]
+                            - 0.85 * ba_err_db
+                            - 2.20 * overshoot_db
+                            - 0.70 * sl_penalty
+                            - 0.45 * far_penalty
+                        )
+                        row = {
+                            **cand.to_dict(),
+                            **m,
+                            "score": float(score),
+                        }
+                        history.append(row)
+                        if score > best_score:
+                            best_score = float(score)
+                            best_params = cand
+
+    history.sort(key=lambda r: r["score"], reverse=True)
+    return best_params, history
