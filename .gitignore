@@ -38,3 +38,6 @@ paper/*.synctex.gz
 Thumbs.db
 .vscode/
 .worktrees/
+
+# Local documentation & audit archives (excluded from remote repository)
+docs/
