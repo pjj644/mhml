@@ -612,3 +612,226 @@ def optimize_gain_params(
 
     history.sort(key=lambda r: r["score"], reverse=True)
     return best_params, history
+
+
+def analyze_gain_objective_sensitivity(
+    opt_history: list[dict[str, Any]],
+    seed: int = 2027,
+    n_trials: int = 2000,
+    target_ba_ratio: float = 0.90,
+    opt_beta: float = 0.60,
+    opt_r_max: float = 2.80,
+) -> dict[str, Any]:
+    """Analyze weight-perturbation robustness, Pareto non-dominance, and Z-score optimality.
+
+    Uses the 42 (beta, r_max) grid points recorded in `opt_history` without re-imaging:
+      (a) Independently perturbs the 8 objective weights
+          (0.30, 0.35, 0.25, 0.30, 0.85, 2.20, 0.70, 0.45) by Uniform[0.7, 1.3] (+/-30%)
+          and Uniform[0.5, 1.5] (+/-50%) over `n_trials` Monte Carlo draws.
+      (b) Evaluates zero-weight Pareto non-dominance and equal-weight Z-score optimality
+          in 4D space (CNR_B, CNR_B_occ, SCR_B, -|R_BA^mix - R_BA^*|) under feasibility
+          constraints (sidelobe_rise_A_db <= 7.0 dB, far_noise_rel_db <= -23.0 dB).
+    """
+    if not opt_history:
+        raise ValueError("opt_history must be non-empty")
+
+    base_weights = np.array([0.30, 0.35, 0.25, 0.30, 0.85, 2.20, 0.70, 0.45], dtype=np.float64)
+    ba_target_db = 20.0 * np.log10(max(target_ba_ratio, 1e-6))
+
+    betas = np.array([float(r["beta_per_m"]) for r in opt_history], dtype=np.float64)
+    r_maxs = np.array([float(r["r_max_m"]) for r in opt_history], dtype=np.float64)
+    cnr_b = np.array([float(r["cnr_B_db"]) for r in opt_history], dtype=np.float64)
+    cnr_b_occ = np.array([float(r["cnr_B_occ_db"]) for r in opt_history], dtype=np.float64)
+    scr_b = np.array([float(r["scr_B_db"]) for r in opt_history], dtype=np.float64)
+    scr_b_occ = np.array([float(r["scr_B_occ_db"]) for r in opt_history], dtype=np.float64)
+    sl_rise = np.array([float(r["sidelobe_rise_A_db"]) for r in opt_history], dtype=np.float64)
+    far_noise = np.array([float(r["far_noise_rel_db"]) for r in opt_history], dtype=np.float64)
+    ba_peak_db = np.array([float(r["ba_ratio_peak_db"]) for r in opt_history], dtype=np.float64)
+    ba_occ_db = np.array([float(r["ba_ratio_occ_db"]) for r in opt_history], dtype=np.float64)
+
+    ba_blend_db = 0.55 * ba_peak_db + 0.45 * ba_occ_db
+    ba_err_db = np.abs(ba_blend_db - ba_target_db)
+    overshoot_db = np.maximum(0.0, ba_peak_db - 3.5)
+    sl_penalty = np.maximum(0.0, sl_rise - 2.0)
+    far_penalty = np.maximum(0.0, far_noise + 15.0)
+
+    # Signed term matrix (N_grid, 8): positive rewards minus positive penalties
+    terms = np.column_stack(
+        [
+            cnr_b,
+            cnr_b_occ,
+            scr_b,
+            scr_b_occ,
+            -ba_err_db,
+            -overshoot_db,
+            -sl_penalty,
+            -far_penalty,
+        ]
+    )
+
+    rng = np.random.default_rng(seed)
+    perturbation_results: dict[str, Any] = {}
+    for label, lo, hi in (("pm30pct", 0.7, 1.3), ("pm50pct", 0.5, 1.5)):
+        mult = rng.uniform(lo, hi, size=(n_trials, 8))
+        w_draws = mult * base_weights[None, :]
+        scores = w_draws @ terms.T  # (n_trials, N_grid)
+        best_idx = np.argmax(scores, axis=1)
+
+        sel_beta = betas[best_idx]
+        sel_rmax = r_maxs[best_idx]
+        exact_hits = (np.abs(sel_beta - opt_beta) <= 1e-6) & (np.abs(sel_rmax - opt_r_max) <= 1e-6)
+        neigh_hits = (np.abs(sel_beta - opt_beta) <= 0.30 + 1e-6) & (
+            np.abs(sel_rmax - opt_r_max) <= 0.15 + 1e-6
+        )
+
+        # Frequency table of selected grid points
+        counts: dict[str, int] = {}
+        for b_v, rm_v in zip(sel_beta, sel_rmax):
+            key = f"({b_v:.2f},{rm_v:.2f})"
+            counts[key] = counts.get(key, 0) + 1
+        top_selected = [
+            {"beta_rmax": k, "count": int(v), "pct": float(100.0 * v / n_trials)}
+            for k, v in sorted(counts.items(), key=lambda kv: kv[1], reverse=True)
+        ]
+
+        sel_scr = scr_b[best_idx]
+        sel_cnr = cnr_b[best_idx]
+        perturbation_results[label] = {
+            "uniform_range": [lo, hi],
+            "n_trials": int(n_trials),
+            "exact_hit_rate": float(np.mean(exact_hits)),
+            "exact_hit_pct": float(100.0 * np.mean(exact_hits)),
+            "one_step_neighbor_hit_rate": float(np.mean(neigh_hits)),
+            "one_step_neighbor_hit_pct": float(100.0 * np.mean(neigh_hits)),
+            "scr_B_range_db": [float(np.min(sel_scr)), float(np.max(sel_scr))],
+            "scr_B_span_db": float(np.max(sel_scr) - np.min(sel_scr)),
+            "cnr_B_range_db": [float(np.min(sel_cnr)), float(np.max(sel_cnr))],
+            "cnr_B_span_db": float(np.max(sel_cnr) - np.min(sel_cnr)),
+            "selected_distribution": top_selected,
+        }
+
+    # (b) Zero-weight Pareto non-dominance & Z-score equal-weight check on feasible subset
+    feasible = (sl_rise <= 7.0 + 1e-9) & (far_noise <= -23.0 + 1e-9)
+    feas_idx = np.flatnonzero(feasible)
+    if feas_idx.size == 0:
+        feas_idx = np.arange(len(opt_history))
+
+    obj4 = np.column_stack(
+        [
+            cnr_b[feas_idx],
+            cnr_b_occ[feas_idx],
+            scr_b[feas_idx],
+            -ba_err_db[feas_idx],
+        ]
+    )
+    n_f = obj4.shape[0]
+    is_pareto = np.ones(n_f, dtype=bool)
+    for i in range(n_f):
+        for j in range(n_f):
+            if i == j:
+                continue
+            if np.all(obj4[j] >= obj4[i] - 1e-12) and np.any(obj4[j] > obj4[i] + 1e-12):
+                is_pareto[i] = False
+                break
+
+    pareto_indices = feas_idx[is_pareto]
+    pareto_points = [
+        {
+            "beta_per_m": float(betas[k]),
+            "r_max_m": float(r_maxs[k]),
+            "cnr_B_db": float(cnr_b[k]),
+            "cnr_B_occ_db": float(cnr_b_occ[k]),
+            "scr_B_db": float(scr_b[k]),
+            "ba_err_db": float(ba_err_db[k]),
+            "sidelobe_rise_A_db": float(sl_rise[k]),
+            "far_noise_rel_db": float(far_noise[k]),
+        }
+        for k in pareto_indices
+    ]
+
+    opt_matches = np.flatnonzero((np.abs(betas - opt_beta) <= 1e-6) & (np.abs(r_maxs - opt_r_max) <= 1e-6))
+    opt_idx_global = int(opt_matches[0]) if opt_matches.size > 0 else -1
+    opt_in_feasible = bool(opt_idx_global in set(feas_idx.tolist()))
+    opt_is_pareto = bool(opt_idx_global in set(pareto_indices.tolist()))
+
+    # Equal-weight Z-score over feasible set
+    mu = np.mean(obj4, axis=0)
+    sd = np.maximum(np.std(obj4, axis=0), 1e-12)
+    z_mat = (obj4 - mu[None, :]) / sd[None, :]
+    z_mean = np.mean(z_mat, axis=1)
+    z_order = np.argsort(-z_mean)
+    best_z_global = int(feas_idx[int(z_order[0])])
+
+    opt_z_rank = -1
+    opt_z_score = float("nan")
+    if opt_in_feasible:
+        pos_in_feas = int(np.flatnonzero(feas_idx == opt_idx_global)[0])
+        opt_z_score = float(z_mean[pos_in_feas])
+        opt_z_rank = int(np.flatnonzero(z_order == pos_in_feas)[0]) + 1
+
+    # Physical non-overshoot Pareto check (adding ba_ratio_peak_db <= 4.0 dB so Wall B wings
+    # cannot cancel +8 dB wing overshoot against -12 dB occluded shadow inside ba_blend_db)
+    feas_no_os = (sl_rise <= 7.0 + 1e-9) & (far_noise <= -23.0 + 1e-9) & (ba_peak_db <= 4.0 + 1e-9)
+    fno_idx = np.flatnonzero(feas_no_os)
+    fno_pareto_flags = np.ones(fno_idx.size, dtype=bool)
+    if fno_idx.size > 0:
+        obj4_no = np.column_stack(
+            [
+                cnr_b[fno_idx],
+                cnr_b_occ[fno_idx],
+                scr_b[fno_idx],
+                -ba_err_db[fno_idx],
+            ]
+        )
+        for i in range(fno_idx.size):
+            for j in range(fno_idx.size):
+                if i != j and np.all(obj4_no[j] >= obj4_no[i] - 1e-12) and np.any(obj4_no[j] > obj4_no[i] + 1e-12):
+                    fno_pareto_flags[i] = False
+                    break
+        mu_no = np.mean(obj4_no, axis=0)
+        sd_no = np.maximum(np.std(obj4_no, axis=0), 1e-12)
+        z_no = np.mean((obj4_no - mu_no[None, :]) / sd_no[None, :], axis=1)
+        best_z_no_idx = int(fno_idx[int(np.argmax(z_no))])
+        opt_pareto_no = bool(opt_idx_global in set(fno_idx[fno_pareto_flags].tolist()))
+        no_os_summary = {
+            "ba_ratio_peak_db_max": 4.0,
+            "n_feasible": int(fno_idx.size),
+            "n_pareto_optimal": int(np.count_nonzero(fno_pareto_flags)),
+            "opt_is_pareto_nondominated": opt_pareto_no,
+            "z_score_equal_weight_optimum": {
+                "beta_per_m": float(betas[best_z_no_idx]),
+                "r_max_m": float(r_maxs[best_z_no_idx]),
+                "z_score_mean": float(np.max(z_no)),
+            },
+        }
+    else:
+        no_os_summary = {"n_feasible": 0}
+
+    return {
+        "n_grid_points": len(opt_history),
+        "base_weights": base_weights.tolist(),
+        "perturbations": perturbation_results,
+        "pareto_analysis": {
+            "feasibility_constraints": {
+                "sidelobe_rise_A_db_max": 7.0,
+                "far_noise_rel_db_max": -23.0,
+            },
+            "n_feasible": int(n_f),
+            "n_pareto_optimal": int(len(pareto_points)),
+            "opt_point": [opt_beta, opt_r_max],
+            "opt_is_feasible": opt_in_feasible,
+            "opt_is_pareto_nondominated": opt_is_pareto,
+            "pareto_front": pareto_points,
+            "z_score_equal_weight_optimum": {
+                "beta_per_m": float(betas[best_z_global]),
+                "r_max_m": float(r_maxs[best_z_global]),
+                "z_score_mean": float(z_mean[int(z_order[0])]),
+                "scr_B_db": float(scr_b[best_z_global]),
+                "cnr_B_db": float(cnr_b[best_z_global]),
+            },
+            "opt_z_score_mean": opt_z_score,
+            "opt_z_score_rank": opt_z_rank,
+            "with_non_overshoot_guard": no_os_summary,
+        },
+    }
+

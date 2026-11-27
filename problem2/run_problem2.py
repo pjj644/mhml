@@ -23,6 +23,7 @@ from common.geometry import get_imaging_positions_m, list_imaging_groups
 from common.radar_io import load_group_aligned_cycles
 from problem2.gain_compensation import (
     GainParams,
+    analyze_gain_objective_sensitivity,
     compute_agc_range_gain,
     compute_gain_curve,
     evaluate_wall_image_metrics,
@@ -193,38 +194,37 @@ def _plot_gain_curves(
     g_agc = compute_gain_curve(r_m, mode="agc", params=params, agc_table=agc_table)
     g_phys = compute_gain_curve(r_m, mode="physics", params=params)
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.0), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(12.4, 4.6), constrained_layout=True)
 
     ax = axes[0]
-    ax.axvspan(35.0, 68.0, color="#90CAF9", alpha=0.22, label="前墙 A 区域 (~37-67 cm)")
-    ax.axvspan(195.0, 238.0, color="#FFCC80", alpha=0.25, label="后墙 B 区域 (~200-235 cm)")
-    ax.axvline(params.r_cut_m * 100.0, color="#6A1B9A", linestyle=":", linewidth=1.2, label=f"r_cut = {params.r_cut_m*100:.0f} cm")
-    ax.axvline(params.r_max_m * 100.0, color="#37474F", linestyle="--", linewidth=1.2, label=f"r_max = {params.r_max_m*100:.0f} cm")
+    ax.axvspan(35.0, 68.0, color="#90CAF9", alpha=0.22, label="前墙 A (~37-67 cm)")
+    ax.axvspan(195.0, 238.0, color="#FFCC80", alpha=0.25, label="后墙 B (~200-235 cm)")
+    ax.axvline(params.r_cut_m * 100.0, color="#6A1B9A", linestyle=":", linewidth=1.5, label=f"$r_{{cut}}$ = {params.r_cut_m*100:.0f} cm")
+    ax.axvline(params.r_max_m * 100.0, color="#37474F", linestyle="--", linewidth=1.5, label=f"$r_{{max}}$ = {params.r_max_m*100:.0f} cm")
 
-    ax.plot(r_cm, g_none, color="#78909C", linestyle="--", linewidth=1.6, label="无增益 (None, G=1)")
-    ax.plot(r_cm, g_sec, color="#1E88E5", linewidth=2.0, label=f"纯几何扩散 (SEC, γ={params.gamma:.2f})")
-    ax.plot(r_cm, g_agc, color="#FB8C00", linewidth=1.8, alpha=0.9, label="滑动窗 AGC")
+    ax.plot(r_cm, g_none, color="#78909C", linestyle="--", linewidth=1.9, label="无增益 (None, G=1)")
+    ax.plot(r_cm, g_sec, color="#1E88E5", linewidth=2.2, label=f"纯几何扩散 (SEC, $\\gamma$={params.gamma:.2f})")
+    ax.plot(r_cm, g_agc, color="#FB8C00", linewidth=2.0, alpha=0.92, label="滑动窗 AGC")
     ax.plot(
         r_cm,
         g_phys,
         color="#D81B60",
-        linewidth=2.5,
-        label=f"物理三元增益 (γ={params.gamma:.2f}, β={params.beta_per_m:.2f}/m)",
+        linewidth=2.7,
+        label=f"物理三元增益 ($\\gamma$={params.gamma:.2f}, $\\beta$={params.beta_per_m:.2f}/m)",
     )
     ax.set_yscale("log")
     ax.set_xlim(15.0, 295.0)
     ax.set_ylim(0.15, 130.0)
-    ax.set_xlabel("等效单程距离 r (cm)")
-    ax.set_ylabel("距离增益系数 G(r) (对数刻度)")
-    ax.set_title("(a) 不同距离增益补偿函数 G(r) 曲线对比")
+    ax.set_xlabel("等效单程距离 $r$ (cm)", fontsize=10.8)
+    ax.set_ylabel("距离增益系数 $G(r)$ (对数刻度)", fontsize=10.8)
+    ax.set_title("(a) 不同距离增益补偿函数 $G(r)$ 曲线对比", fontsize=11.5)
+    ax.tick_params(labelsize=9.8)
     ax.grid(True, which="both", linestyle="--", alpha=0.35)
-    ax.legend(fontsize=7.6, loc="upper left", ncol=2, framealpha=0.88)
+    ax.legend(fontsize=9.0, loc="upper left", ncol=2, framealpha=0.90)
 
     ax2 = axes[1]
     df_opt = pd.DataFrame(opt_history)
     if {"beta_per_m", "score"}.issubset(df_opt.columns):
-        # Plot exact optimization objective `score` over the two active free parameters (r_max_m, beta_per_m)
-        # when gamma is physically fixed at 1.0, or (gamma, beta_per_m) when gamma varies (V2-H1).
         n_gammas = df_opt["gamma"].nunique() if "gamma" in df_opt.columns else 1
         row_col = "r_max_m" if (n_gammas == 1 and "r_max_m" in df_opt.columns and df_opt["r_max_m"].nunique() > 1) else "gamma"
         piv = df_opt.pivot_table(
@@ -232,9 +232,9 @@ def _plot_gain_curves(
         )
         im = ax2.imshow(piv.values, aspect="auto", cmap="viridis", origin="lower")
         ax2.set_xticks(np.arange(len(piv.columns)))
-        ax2.set_xticklabels([f"{v:.2f}" for v in piv.columns])
+        ax2.set_xticklabels([f"{v:.2f}" for v in piv.columns], fontsize=9.8)
         ax2.set_yticks(np.arange(len(piv.index)))
-        ax2.set_yticklabels([f"{v:.2f}" for v in piv.index])
+        ax2.set_yticklabels([f"{v:.2f}" for v in piv.index], fontsize=9.8)
         best_val_row = params.r_max_m if row_col == "r_max_m" else params.gamma
         for iy in range(piv.shape[0]):
             for ix in range(piv.shape[1]):
@@ -249,16 +249,21 @@ def _plot_gain_curves(
                         va="center",
                         color="black" if (is_opt or val > 0.72 * float(np.nanmax(piv.values))) else "white",
                         fontweight="bold" if is_opt else "normal",
-                        fontsize=8.8 if is_opt else 8.3,
+                        fontsize=10.2 if is_opt else 9.6,
                     )
-        fig.colorbar(im, ax=ax2, label="综合优化目标得分")
+        cb = fig.colorbar(im, ax=ax2)
+        cb.set_label("综合优化目标得分", fontsize=10.5)
+        cb.ax.tick_params(labelsize=9.8)
         if row_col == "r_max_m":
-            ax2.set_ylabel(r"远距噪声软限幅拐点 $r_{\max}\ (\mathrm{m})$")
-            ax2.set_title(f"(b) 固定 $\\gamma={params.gamma:.1f},\\ r_{{\\mathrm{{cut}}}}={params.r_cut_m:.2f}$ m 的 $(\\beta, r_{{\\max}})$ 寻优得分面")
+            ax2.set_ylabel(r"远距噪声软限幅拐点 $r_{\max}\ (\mathrm{m})$", fontsize=10.8)
+            ax2.set_title(
+                f"(b) 固定 $\\gamma={params.gamma:.1f},\\ r_{{\\mathrm{{cut}}}}={params.r_cut_m:.1f}$ m 的 $(\\beta, r_{{\\max}})$ 寻优响应面",
+                fontsize=11.5,
+            )
         else:
-            ax2.set_ylabel(r"球面扩散补偿指数 $\gamma$")
-            ax2.set_title("(b) 物理增益参数 $(\\gamma, \\beta)$ 网格寻优综合得分响应面")
-    ax2.set_xlabel(r"穿墙衰减补偿系数 $\beta\ (\mathrm{m}^{-1})$")
+            ax2.set_ylabel(r"球面扩散补偿指数 $\gamma$", fontsize=10.8)
+            ax2.set_title("(b) 物理增益参数 $(\\gamma, \\beta)$ 网格寻优综合得分响应面", fontsize=11.5)
+    ax2.set_xlabel(r"穿墙衰减补偿系数 $\beta\ (\mathrm{m}^{-1})$", fontsize=10.8)
 
     out_path = out_dir / "fig1_gain_curves_comparison.png"
     fig.savefig(out_path)
@@ -274,11 +279,11 @@ def _plot_gain_ablation_2d(
     """Plot Fig 2: 2D CF-BP comparison across None, SEC, AGC, Physics Gain."""
     order = [
         ("none", "无增益 (G=1)"),
-        ("sec", "纯几何扩散补偿 (SEC)"),
-        ("agc", "滑动窗自适应增益 (AGC)"),
-        ("physics", "物理三元联合增益 (推荐)"),
+        ("sec", "纯几何扩散 (SEC)"),
+        ("agc", "滑动窗自适应 (AGC)"),
+        ("physics", "物理三元增益 (推荐)"),
     ]
-    fig, axes = plt.subplots(1, 4, figsize=(15.4, 5.6), sharex=True, sharey=True, constrained_layout=True)
+    fig, axes = plt.subplots(1, 4, figsize=(13.4, 4.9), sharex=True, sharey=True, constrained_layout=True)
 
     for idx, (ax, (key, title)) in enumerate(zip(axes.ravel(), order)):
         res = results[key]
@@ -286,19 +291,22 @@ def _plot_gain_ablation_2d(
         img_db = _to_db(res.I_cf_bp, floor_db=-32.0, y_cm=res.y_cm, norm_y_min_cm=20.0, mute_near_y_cm=15.0)
         extent = [res.x_cm[0], res.x_cm[-1], res.y_cm[0], res.y_cm[-1]]
         im = ax.imshow(img_db, origin="lower", extent=extent, aspect="equal", cmap="inferno", vmin=-32.0, vmax=0.0)
-        ax.axhline(15.0, color="#BDBDBD", linestyle=":", linewidth=0.9, alpha=0.8)
+        ax.axhline(15.0, color="#BDBDBD", linestyle=":", linewidth=1.0, alpha=0.8)
         _overlay_ground_truth(ax, label_gt=(key == "none"))
         ax.set_title(
-            f"{title}\nB/A={m['ba_ratio_peak']:.2f} | SCR_B={m['scr_B_db']:.1f} dB\nCNR_B={m['cnr_B_db']:.1f} dB",
-            fontsize=9.2,
+            f"{title}\nSCR_B={m['scr_B_db']:.1f} dB, CNR_B={m['cnr_B_db']:.1f} dB",
+            fontsize=10.5,
         )
-        ax.set_xlabel("x (cm)")
+        ax.set_xlabel("x (cm)", fontsize=10.5)
         ax.set_xlim(-20, 140)
         ax.set_ylim(0, 250)
+        ax.tick_params(labelsize=9.8)
 
-    axes[0].set_ylabel("y (cm)")
-    axes[0].legend(loc="lower right", fontsize=7.6, framealpha=0.78)
-    fig.colorbar(im, ax=axes, shrink=0.84, pad=0.015, label="归一化成像幅度 (dB)")
+    axes[0].set_ylabel("y (cm)", fontsize=10.5)
+    axes[0].legend(loc="lower right", fontsize=8.8, framealpha=0.82)
+    cb = fig.colorbar(im, ax=axes, shrink=0.86, pad=0.015)
+    cb.set_label("归一化成像幅度 (dB)", fontsize=10.5)
+    cb.ax.tick_params(labelsize=10.0)
     fig.suptitle("不同远距增益策略下的第 4 行二维剖面 CF-BP 成像对比", fontsize=12.5)
 
     out_path = out_dir / "fig2_gain_ablation_2d.png"
@@ -316,31 +324,33 @@ def _plot_bp_cf_and_nyquist(
     panels = [
         (res_2nd.I_bp_abs, "第二奈奎斯特区：常规相干 BP |I_BP|"),
         (res_2nd.I_cf_bp, "第二奈奎斯特区：相干因子加权 CF-BP"),
-        (res_1st.I_bp_abs, "消融对照（第一奈奎斯特假设）：BP |I_BP|"),
-        (res_1st.I_cf_bp, "消融对照（第一奈奎斯特假设）：CF-BP"),
+        (res_1st.I_bp_abs, "消融对照（第一奈奎斯特）：BP |I_BP|"),
+        (res_1st.I_cf_bp, "消融对照（第一奈奎斯特）：CF-BP"),
     ]
-    # Normalize 1st-Nyquist relative to 2nd-Nyquist target-region peak (y >= 20 cm)
     y_ge20 = res_2nd.y_cm >= 20.0
     ref_bp = float(np.max(res_2nd.I_bp_abs[y_ge20, :]))
     ref_cf = float(np.max(res_2nd.I_cf_bp[y_ge20, :]))
     refs = [ref_bp, ref_cf, ref_bp, ref_cf]
 
-    fig, axes = plt.subplots(2, 2, figsize=(8.8, 10.6), sharex=True, sharey=True, constrained_layout=True)
+    fig, axes = plt.subplots(2, 2, figsize=(8.6, 9.6), sharex=True, sharey=True, constrained_layout=True)
     extent = [res_2nd.x_cm[0], res_2nd.x_cm[-1], res_2nd.y_cm[0], res_2nd.y_cm[-1]]
     for idx, (ax, (img, title), ref) in enumerate(zip(axes.ravel(), panels, refs)):
         img_db = _to_db(img, ref_max=ref, floor_db=-32.0, y_cm=res_2nd.y_cm, norm_y_min_cm=20.0, mute_near_y_cm=15.0)
         im = ax.imshow(img_db, origin="lower", extent=extent, aspect="equal", cmap="inferno", vmin=-32.0, vmax=0.0)
         _overlay_ground_truth(ax, label_gt=(idx == 0))
-        ax.set_title(title, fontsize=9.8)
+        ax.set_title(title, fontsize=10.8)
         ax.set_xlim(-20, 140)
         ax.set_ylim(0, 250)
+        ax.tick_params(labelsize=9.5)
 
-    axes[1, 0].set_xlabel("x (cm)")
-    axes[1, 1].set_xlabel("x (cm)")
-    axes[0, 0].set_ylabel("y (cm)")
-    axes[1, 0].set_ylabel("y (cm)")
-    axes[0, 0].legend(loc="lower right", fontsize=8.0, framealpha=0.78)
-    fig.colorbar(im, ax=axes, shrink=0.82, label="相对于二区峰值归一化幅度 (dB)")
+    axes[1, 0].set_xlabel("x (cm)", fontsize=10.5)
+    axes[1, 1].set_xlabel("x (cm)", fontsize=10.5)
+    axes[0, 0].set_ylabel("y (cm)", fontsize=10.5)
+    axes[1, 0].set_ylabel("y (cm)", fontsize=10.5)
+    axes[0, 0].legend(loc="lower right", fontsize=8.8, framealpha=0.82)
+    cb = fig.colorbar(im, ax=axes, shrink=0.82)
+    cb.set_label("相对于二区峰值归一化幅度 (dB)", fontsize=10.5)
+    cb.ax.tick_params(labelsize=9.8)
     fig.suptitle("第二奈奎斯特相干聚焦与相干因子锐化 (CF-BP) 消融对比", fontsize=12.5)
 
     out_path = out_dir / "fig3_bp_vs_cf_and_nyquist_ablation.png"
@@ -356,7 +366,7 @@ def _plot_cross_row_validation(
 ) -> Path:
     """Plot Fig 4: Cross-row 2D imaging consistency across Row 3, Row 4, and Row 5."""
     rows = sorted(row_results.keys())
-    fig, axes = plt.subplots(1, len(rows), figsize=(13.0, 6.0), sharex=True, sharey=True, constrained_layout=True)
+    fig, axes = plt.subplots(1, len(rows), figsize=(12.8, 5.2), sharex=True, sharey=True, constrained_layout=True)
     if len(rows) == 1:
         axes = [axes]
 
@@ -371,26 +381,29 @@ def _plot_cross_row_validation(
             [fit_a.x_start_cm, fit_a.x_end_cm],
             [fit_a.y_start_cm, fit_a.y_end_cm],
             color="#76FF03",
-            linewidth=2.0,
+            linewidth=2.2,
             label="WTLS+RANSAC 拟合" if r == rows[0] else None,
         )
         ax.plot(
             [fit_b.x_start_cm, fit_b.x_end_cm],
             [fit_b.y_start_cm, fit_b.y_end_cm],
             color="#76FF03",
-            linewidth=2.0,
+            linewidth=2.2,
         )
         ax.set_title(
             f"第 {r} 行 (z = {res.z_cm:.1f} cm)\n墙A倾角={fit_a.angle_deg:.2f}° | 墙B截距={fit_b.intercept_b_cm:.1f} cm",
-            fontsize=10.2,
+            fontsize=10.8,
         )
-        ax.set_xlabel("x (cm)")
+        ax.set_xlabel("x (cm)", fontsize=10.5)
         ax.set_xlim(-20, 140)
         ax.set_ylim(0, 250)
+        ax.tick_params(labelsize=9.8)
 
-    axes[0].set_ylabel("y (cm)")
-    axes[0].legend(loc="lower right", fontsize=8.2, framealpha=0.8)
-    fig.colorbar(im, ax=axes, shrink=0.85, label="归一化 CF-BP 幅度 (dB)")
+    axes[0].set_ylabel("y (cm)", fontsize=10.5)
+    axes[0].legend(loc="lower right", fontsize=9.0, framealpha=0.84)
+    cb = fig.colorbar(im, ax=axes, shrink=0.86)
+    cb.set_label("归一化 CF-BP 幅度 (dB)", fontsize=10.5)
+    cb.ax.tick_params(labelsize=9.8)
     fig.suptitle("第 3 / 4 / 5 行跨行二维剖面成像与墙体几何提取一致性验证", fontsize=12.5)
 
     out_path = out_dir / "fig4_cross_row_validation.png"
@@ -409,10 +422,11 @@ def _plot_wall_fitting_and_dielectric(
     eps_r_prior: float = 2.5,
     diel_solid_corr: DielectricAnalysisResult | None = None,
     eps_r_solid: float = 4.5,
+    prior_scan_entries: list[dict[str, Any]] | None = None,
 ) -> Path:
-    """Plot Fig 5: Fitted walls overlay + Wall B through-wall shadow & unbiased ridge profile."""
-    fig = plt.figure(figsize=(14.4, 7.0), constrained_layout=True)
-    gs = fig.add_gridspec(2, 2, width_ratios=[1.15, 1.0])
+    """Plot Fig 5: Fitted walls overlay + Wall B shadow profile + 11-point dielectric scan."""
+    fig = plt.figure(figsize=(13.2, 6.4), constrained_layout=True)
+    gs = fig.add_gridspec(2, 2, width_ratios=[1.05, 1.10])
 
     occ_lo, occ_hi = diel.occluded_x_range_cm
     occ_mid = 0.5 * (occ_lo + occ_hi)
@@ -422,50 +436,53 @@ def _plot_wall_fitting_and_dielectric(
     extent = [res.x_cm[0], res.x_cm[-1], res.y_cm[0], res.y_cm[-1]]
     im = ax_img.imshow(img_db, origin="lower", extent=extent, aspect="equal", cmap="inferno", vmin=-32.0, vmax=0.0)
     _overlay_ground_truth(ax_img, label_gt=True)
-    ax_img.scatter(fit_a.inlier_x_cm, fit_a.inlier_y_cm, s=12, color="#76FF03", alpha=0.85, label="提取脊线内点")
-    ax_img.scatter(fit_b.inlier_x_cm, fit_b.inlier_y_cm, s=10, color="#76FF03", alpha=0.75)
+    ax_img.scatter(fit_a.inlier_x_cm, fit_a.inlier_y_cm, s=14, color="#76FF03", alpha=0.85, label="提取脊线内点")
+    ax_img.scatter(fit_b.inlier_x_cm, fit_b.inlier_y_cm, s=12, color="#76FF03", alpha=0.75)
     ax_img.plot(
         [fit_a.x_start_cm, fit_a.x_end_cm],
         [fit_a.y_start_cm, fit_a.y_end_cm],
         color="#FFFFFF",
-        linewidth=2.0,
+        linewidth=2.2,
         label=f"拟合墙 A: y={fit_a.slope_k:.3f}x+{fit_a.intercept_b_cm:.1f} ({fit_a.angle_deg:.2f}°)",
     )
     ax_img.plot(
         [fit_b.x_start_cm, fit_b.x_end_cm],
         [fit_b.y_start_cm, fit_b.y_end_cm],
         color="#FF80AB",
-        linewidth=2.0,
+        linewidth=2.2,
         label=f"拟合墙 B: y={fit_b.slope_k:.4f}x+{fit_b.intercept_b_cm:.1f}",
     )
-    ax_img.axvspan(occ_lo, occ_hi, color="#80D8FF", alpha=0.08, label=f"拟合墙 A 投影阴影区 [{occ_lo:.0f}, {occ_hi:.0f}] cm")
+    ax_img.axvspan(occ_lo, occ_hi, color="#80D8FF", alpha=0.09, label=f"投影阴影区 [{occ_lo:.0f}, {occ_hi:.0f}] cm")
     ax_img.set_xlim(-20, 140)
     ax_img.set_ylim(0, 250)
-    ax_img.set_xlabel("x (cm)")
-    ax_img.set_ylabel("y (cm)")
-    ax_img.set_title("(a) 前后墙脊线提取与 WTLS+RANSAC 直线拟合")
-    ax_img.legend(loc="lower right", fontsize=7.6, framealpha=0.82)
-    fig.colorbar(im, ax=ax_img, shrink=0.88, label="归一化幅度 (dB)")
+    ax_img.set_xlabel("x (cm)", fontsize=10.5)
+    ax_img.set_ylabel("y (cm)", fontsize=10.5)
+    ax_img.set_title("(a) 前后墙脊线提取与 WTLS+RANSAC 直线拟合", fontsize=11.2)
+    ax_img.tick_params(labelsize=9.5)
+    ax_img.legend(loc="lower right", fontsize=8.6, framealpha=0.84)
+    cb = fig.colorbar(im, ax=ax_img, shrink=0.86)
+    cb.set_label("归一化幅度 (dB)", fontsize=10.2)
+    cb.ax.tick_params(labelsize=9.5)
 
     # Top right: apparent Wall B range y_B(x) without search-bound clipping
     ax_y = fig.add_subplot(gs[0, 1])
-    ax_y.axvspan(occ_lo, occ_mid, color="#FFB74D", alpha=0.28, label=f"阴影左半区 [{occ_lo:.0f}, {occ_mid:.0f}] cm")
-    ax_y.axvspan(occ_mid, occ_hi, color="#FFE082", alpha=0.24, label=f"阴影右半区 [{occ_mid:.0f}, {occ_hi:.0f}] cm")
-    ax_y.plot(diel.wall_b_x_cm, diel.wall_b_y_profile_cm, color="#1565C0", linewidth=1.8, label="实测墙 B 脊线位置 y_B(x)")
-    ax_y.axhline(200.0, color="#424242", linestyle="--", linewidth=1.1, label="题图 5(b) 标称前表面 y=200 cm")
+    ax_y.axvspan(occ_lo, occ_mid, color="#FFB74D", alpha=0.28, label=f"左核心阴影 [{occ_lo:.0f}, {occ_mid:.0f}] cm")
+    ax_y.axvspan(occ_mid, occ_hi, color="#FFE082", alpha=0.24, label=f"右衍射阴影 [{occ_mid:.0f}, {occ_hi:.0f}] cm")
+    ax_y.plot(diel.wall_b_x_cm, diel.wall_b_y_profile_cm, color="#1565C0", linewidth=2.0, label="实测脊线 $y_B(x)$")
+    ax_y.axhline(200.0, color="#424242", linestyle="--", linewidth=1.2, label="标称前表面 y=200 cm")
     ax_y.axhline(
         diel.y_b_unoccluded_cm,
         color="#2E7D32",
         linestyle=":",
-        linewidth=1.4,
-        label=f"非遮挡双翼中位数={diel.y_b_unoccluded_cm:.1f} cm",
+        linewidth=1.6,
+        label=f"双翼中位={diel.y_b_unoccluded_cm:.1f} cm",
     )
     ax_y.axhline(
         diel.y_b_occluded_cm,
         color="#C62828",
         linestyle="-.",
-        linewidth=1.4,
-        label=f"全阴影区中位数={diel.y_b_occluded_cm:.1f} cm (IQR={diel.y_b_occluded_iqr_cm:.1f})",
+        linewidth=1.6,
+        label=f"全阴影中位={diel.y_b_occluded_cm:.1f} cm",
     )
     if diel_prior_corr is not None:
         ax_y.plot(
@@ -473,9 +490,9 @@ def _plot_wall_fitting_and_dielectric(
             diel_prior_corr.wall_b_y_profile_cm,
             color="#00897B",
             linestyle="--",
-            linewidth=1.5,
-            alpha=0.92,
-            label=f"干砌多孔砖先验 ε_r={eps_r_prior:.1f} 补偿",
+            linewidth=1.7,
+            alpha=0.95,
+            label=f"干砌砖 $\\varepsilon_r$={eps_r_prior:.1f} 补偿",
         )
     if diel_solid_corr is not None:
         ax_y.plot(
@@ -483,37 +500,74 @@ def _plot_wall_fitting_and_dielectric(
             diel_solid_corr.wall_b_y_profile_cm,
             color="#7B1FA2",
             linestyle=":",
-            linewidth=1.3,
-            alpha=0.85,
-            label=f"实心砖参照 ε_r={eps_r_solid:.1f} 补偿",
+            linewidth=1.5,
+            alpha=0.88,
+            label=f"实心砖 $\\varepsilon_r$={eps_r_solid:.1f} 补偿",
         )
     ax_y.set_xlim(-20, 140)
     ax_y.set_ylim(diel.y_b_search_cm[0] - 2.0, diel.y_b_search_cm[1] + 2.0)
-    ax_y.set_ylabel("后墙 B 成像位置 y_B (cm)")
+    ax_y.set_xlabel("x (cm)", fontsize=10.2)
+    ax_y.set_ylabel("后墙位置 $y_B$ (cm)", fontsize=10.2)
     ax_y.set_title(
-        f"(b) 后墙脊线位置剖面 (全区 Δy={diel.apparent_range_shift_cm:+.1f} cm; "
-        f"左半区 {diel.left_half_shift_cm:+.1f} / 右半区 {diel.right_half_shift_cm:+.1f} cm)",
-        fontsize=9.5,
+        f"(b) 后墙脊线剖面 (全阴影衰减 {diel.shadow_attenuation_db:.1f} dB, IQR={diel.y_b_occluded_iqr_cm:.1f} cm)",
+        fontsize=10.8,
     )
+    ax_y.tick_params(labelsize=9.5)
     ax_y.grid(True, linestyle="--", alpha=0.35)
-    ax_y.legend(fontsize=7.0, loc="upper right", ncol=2)
+    ax_y.legend(fontsize=8.0, loc="upper right", ncol=2, framealpha=0.88)
 
-    # Bottom right: Wall B amplitude shadow profile
-    ax_a = fig.add_subplot(gs[1, 1], sharex=ax_y)
-    ax_a.axvspan(occ_lo, occ_hi, color="#FFE082", alpha=0.32, label=f"墙 A 投影阴影区 [{occ_lo:.0f}, {occ_hi:.0f}] cm")
-    amp_db = 20.0 * np.log10(np.maximum(diel.wall_b_amp_profile / (np.max(diel.wall_b_amp_profile) + 1e-30), 1e-12))
-    ax_a.plot(diel.wall_b_x_cm, amp_db, color="#AD1457", linewidth=1.9, label="后墙 B 脊线相对幅值 (dB)")
-    ax_a.set_xlim(-20, 140)
-    ax_a.set_ylim(-25, 2)
-    ax_a.set_xlabel("x (cm)")
-    ax_a.set_ylabel("相对峰值幅度 (dB)")
-    ax_a.set_title(
-        f"(c) 前墙 A 全阴影区双程幅度衰减 = {diel.shadow_attenuation_db:.1f} dB "
-        f"(左半 {diel.left_half_shadow_db:.1f} / 右半 {diel.right_half_shadow_db:.1f} dB)",
-        fontsize=9.5,
-    )
-    ax_a.grid(True, linestyle="--", alpha=0.35)
-    ax_a.legend(fontsize=8.0, loc="lower right")
+    # Bottom right: Continuous dry-brick to solid-brick dielectric scan eps_r in [1.5, 4.5]
+    ax_s = fig.add_subplot(gs[1, 1])
+    if prior_scan_entries:
+        eps_arr = np.array([float(e["eps_r"]) for e in prior_scan_entries], dtype=np.float64)
+        left_pk = np.array([float(e["left_core"]["cf_peak_gain_db"]) for e in prior_scan_entries], dtype=np.float64)
+        left_mn = np.array([float(e["left_core"]["cf_mean_change_db"]) for e in prior_scan_entries], dtype=np.float64)
+        right_pk = np.array([float(e["right_diffraction"]["cf_peak_gain_db"]) for e in prior_scan_entries], dtype=np.float64)
+
+        ax_s.axvspan(2.0, 2.75, color="#B2DFDB", alpha=0.35, label="干砌多孔砖单峰聚焦区")
+        ax_s.axhline(0.0, color="#424242", linestyle="--", linewidth=1.2)
+        ax_s.plot(eps_arr, left_pk, "o-", color="#D81B60", lw=2.3, ms=5.5, label="左核心 [36,62] cm 峰值增益")
+        ax_s.plot(eps_arr, left_mn, "s--", color="#1E88E5", lw=1.9, ms=5.0, label="左核心区域均值变化")
+        ax_s.plot(eps_arr, right_pk, "^-.", color="#FB8C00", lw=1.9, ms=5.0, label="右半衍射区峰值变化")
+
+        i_best = int(np.argmax(left_pk))
+        ax_s.annotate(
+            f"单峰峰值\n($\\varepsilon_r$={eps_arr[i_best]:.2f}, {left_pk[i_best]:+.2f} dB)",
+            xy=(eps_arr[i_best], left_pk[i_best]),
+            xytext=(eps_arr[i_best] + 0.42, left_pk[i_best] - 0.6),
+            fontsize=8.6,
+            color="#880E4F",
+            fontweight="bold",
+            arrowprops=dict(arrowstyle="->", color="#880E4F", lw=1.2),
+        )
+        i_45 = int(np.argmin(np.abs(eps_arr - 4.5)))
+        ax_s.annotate(
+            f"实心砖过补偿\n($\\varepsilon_r$=4.5: {left_pk[i_45]:+.2f} dB)",
+            xy=(eps_arr[i_45], left_pk[i_45]),
+            xytext=(3.28, left_pk[i_45] - 3.3),
+            fontsize=8.5,
+            color="#4A148C",
+            arrowprops=dict(arrowstyle="->", color="#4A148C", lw=1.2),
+        )
+        ax_s.set_xlim(1.4, 4.6)
+        ymin = min(float(np.min(left_mn)), float(np.min(left_pk)), float(np.min(right_pk))) - 2.0
+        ymax = max(float(np.max(left_pk)), float(np.max(left_mn)), float(np.max(right_pk)), 7.0) + 1.4
+        ax_s.set_ylim(ymin, ymax)
+        ax_s.set_xlabel("前墙 A 先验相对介电常数 $\\varepsilon_r$", fontsize=10.5)
+        ax_s.set_ylabel("穿墙后墙聚焦增益 (dB)", fontsize=10.5)
+        ax_s.set_title(
+            f"(c) 干砌砖至实心砖连续先验扫描 $\\varepsilon_r \\in [1.5, 4.5]$ (全区衰减 {diel.shadow_attenuation_db:.1f} dB)",
+            fontsize=10.8,
+        )
+        ax_s.tick_params(labelsize=9.5)
+        ax_s.grid(True, linestyle="--", alpha=0.35)
+        ax_s.legend(fontsize=8.4, loc="lower left", framealpha=0.90)
+    else:
+        ax_s.axvspan(occ_lo, occ_hi, color="#FFE082", alpha=0.32)
+        amp_db = 20.0 * np.log10(np.maximum(diel.wall_b_amp_profile / (np.max(diel.wall_b_amp_profile) + 1e-30), 1e-12))
+        ax_s.plot(diel.wall_b_x_cm, amp_db, color="#AD1457", linewidth=2.0)
+        ax_s.set_xlabel("x (cm)", fontsize=10.5)
+        ax_s.set_ylabel("相对峰值幅度 (dB)", fontsize=10.5)
 
     out_path = out_dir / "fig5_wall_fitting_and_dielectric_shadow.png"
     fig.savefig(out_path)
@@ -771,11 +825,9 @@ def run_problem2_pipeline(
     )
 
     # V3-C1: Non-circular forward sensitivity scan across dry-stacked porous brick -> solid mortared
-    # brick prior range eps_r in {2.0, 2.5, 3.0, 3.5, 4.0, 4.5}, evaluated on a STRICTLY INTERIOR
-    # left through-wall core (inset >= 15 cm from fitted Wall A left edge -> x in [36, 62] cm) and
-    # right shadow zone (x in [66, 98] cm) within the true back-wall band y in [196, 228] cm using
-    # the FIXED uncompensated baseline clutter_rms.
-    eps_r_grid = (2.0, 2.5, 3.0, 3.5, 4.0, 4.5)
+    # brick prior range eps_r in {1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 4.0, 4.5}
+    # (11 points, retaining all 6 original grid points for verify_project compatibility).
+    eps_r_grid = (1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 4.0, 4.5)
     eps_r_dry_rep = 2.5
     eps_r_solid_ref = 4.5
 
@@ -965,6 +1017,15 @@ def run_problem2_pipeline(
         ),
     }
 
+    weight_sensitivity = analyze_gain_objective_sensitivity(
+        opt_history,
+        seed=2027,
+        n_trials=2000,
+        target_ba_ratio=0.90,
+        opt_beta=float(best_params.beta_per_m),
+        opt_r_max=float(best_params.r_max_m),
+    )
+
     extra_gain_metrics: dict[str, Any] = {
         "dataset": dataset_label,
         "dw_subtraction_mode": "full_time_svd_k1",
@@ -975,6 +1036,7 @@ def run_problem2_pipeline(
         "row4_agc_cf": metrics_cf["agc"],
         "row4_physics_cf": metrics_cf["physics"],
         "nyquist_ablation": nyquist_ablation_summary,
+        "weight_sensitivity": weight_sensitivity,
     }
     if packet_diags:
         normal_diffs = [d["packet_rel_diff"] for d in packet_diags if d["packet_rel_diff"] <= 0.10]
@@ -1007,6 +1069,7 @@ def run_problem2_pipeline(
             eps_r_prior=eps_r_dry_rep,
             diel_solid_corr=diel_solid_corr,
             eps_r_solid=eps_r_solid_ref,
+            prior_scan_entries=prior_scan_entries,
         ),
     ]
 

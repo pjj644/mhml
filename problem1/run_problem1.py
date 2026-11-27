@@ -90,54 +90,57 @@ def _aligned_loader(
 
 
 def _plot_empty_alignment(empty_info: dict[str, Any], out_path: Path) -> None:
-    fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.6))
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 4.3))
 
     # Panel A: Pairwise 2nd-Nyquist full-array residual matrix
     mat = empty_info["pairwise_all_2nd_db"].copy()
     np.fill_diagonal(mat, np.nan)
     im = axes[0].imshow(mat, cmap="viridis_r", vmin=-36, vmax=-2)
-    axes[0].set_title("空场两两对齐残差矩阵 (2nd-Nyq, dB)")
-    axes[0].set_xlabel("目标组索引 (data1~data10)")
-    axes[0].set_ylabel("参考组索引 (data1~data10)")
-    axes[0].set_xticks(range(10), [f"d{i+1}" for i in range(10)])
-    axes[0].set_yticks(range(10), [f"d{i+1}" for i in range(10)])
+    axes[0].set_title("空场两两对齐残差矩阵 (2nd-Nyq, dB)", fontsize=11.5)
+    axes[0].set_xlabel("目标组索引 (data1~data10)", fontsize=10.5)
+    axes[0].set_ylabel("参考组索引 (data1~data10)", fontsize=10.5)
+    axes[0].set_xticks(range(10), [f"d{i+1}" for i in range(10)], fontsize=9.5)
+    axes[0].set_yticks(range(10), [f"d{i+1}" for i in range(10)], fontsize=9.5)
     best_idx = empty_info["best_ref_idx"]
-    axes[0].axhline(best_idx, color="#ff5252", lw=1.2, ls="--", alpha=0.8)
+    axes[0].axhline(best_idx, color="#ff5252", lw=1.4, ls="--", alpha=0.85)
     cbar = fig.colorbar(im, ax=axes[0], fraction=0.046, pad=0.04)
-    cbar.set_label("残差 (dB)")
+    cbar.set_label("残差 (dB)", fontsize=10.0)
+    cbar.ax.tick_params(labelsize=9.5)
 
     # Panel B: Mean non-reference residual by reference choice
     x = np.arange(1, 11)
-    axes[1].plot(x, empty_info["mean_nonref_all_1st_env_db"], "o--", label="1st-Nyq (仅群延时)", color="#d95f02")
-    axes[1].plot(x, empty_info["mean_nonref_all_1st_db"], "s--", label="1st-Nyq (常规相干)", color="#7570b3")
-    axes[1].plot(x, empty_info["mean_nonref_all_2nd_db"], "^-", lw=2, label="2nd-Nyq (全局对齐)", color="#1b9e77")
+    axes[1].plot(x, empty_info["mean_nonref_all_1st_env_db"], "o--", lw=1.7, label="1st-Nyq (仅群延时)", color="#d95f02")
+    axes[1].plot(x, empty_info["mean_nonref_all_1st_db"], "s--", lw=1.7, label="1st-Nyq (常规相干)", color="#7570b3")
+    axes[1].plot(x, empty_info["mean_nonref_all_2nd_db"], "^-", lw=2.2, label="2nd-Nyq (全局对齐)", color="#1b9e77")
     axes[1].axhline(
         empty_info["mean_nonref_per_row_db"],
         color="#e7298a",
-        lw=2,
+        lw=2.2,
         ls="-.",
-        label=f"2nd-Nyq 分行时钟对齐 ({empty_info['mean_nonref_per_row_db']:.2f} dB)",
+        label=f"2nd-Nyq 分行对齐 ({empty_info['mean_nonref_per_row_db']:.2f} dB)",
     )
-    axes[1].axvline(best_idx + 1, color="gray", ls=":", lw=1.2)
-    axes[1].set_title("不同参考空场记录的平均对齐残差")
-    axes[1].set_xlabel("参考记录编号 (data1~data10)")
-    axes[1].set_ylabel("全阵列带内残差均值 (dB)")
-    axes[1].set_xticks(x, [f"d{i}" for i in x])
+    axes[1].axvline(best_idx + 1, color="gray", ls=":", lw=1.3)
+    axes[1].set_title("不同参考空场记录的平均对齐残差", fontsize=11.5)
+    axes[1].set_xlabel("参考记录编号 (data1~data10)", fontsize=10.5)
+    axes[1].set_ylabel("全阵列带内残差均值 (dB)", fontsize=10.5)
+    axes[1].set_xticks(x, [f"d{i}" for i in x], fontsize=9.5)
+    axes[1].tick_params(axis="y", labelsize=9.5)
     axes[1].grid(True, alpha=0.3)
-    axes[1].legend(fontsize=8)
+    axes[1].legend(fontsize=8.8, loc="center right")
 
     # Panel C: Per-row board clock skew relative to Row 4 across empty data1..data10
     dt_rel_ps = (empty_info["dt_rows_empty_s"] - empty_info["dt_rows_empty_s"][:, 3:4]) * 1e12
     # Unwrap modulo TP
     dt_rel_ps = ((dt_rel_ps + 500e3) % 1000e3) - 500e3
     for r_idx in (0, 1, 2, 4, 5, 6, 7):
-        axes[2].plot(x, dt_rel_ps[:, r_idx], "o-", ms=4, label=f"Row {r_idx+1}")
-    axes[2].set_title("空场采集期间各行接收板相对 Row 4 时钟漂移")
-    axes[2].set_xlabel("空场记录编号 (15:40 → 15:51)")
-    axes[2].set_ylabel("相对 Row 4 时延漂移 (ps)")
-    axes[2].set_xticks(x, [f"d{i}" for i in x])
+        axes[2].plot(x, dt_rel_ps[:, r_idx], "o-", lw=1.7, ms=4.5, label=f"Row {r_idx+1}")
+    axes[2].set_title("各行接收板相对 Row 4 时钟漂移", fontsize=11.5)
+    axes[2].set_xlabel("空场记录编号 (15:40 → 15:51)", fontsize=10.5)
+    axes[2].set_ylabel("相对 Row 4 时延漂移 (ps)", fontsize=10.5)
+    axes[2].set_xticks(x, [f"d{i}" for i in x], fontsize=9.5)
+    axes[2].tick_params(axis="y", labelsize=9.5)
     axes[2].grid(True, alpha=0.3)
-    axes[2].legend(ncol=2, fontsize=7.5)
+    axes[2].legend(ncol=2, fontsize=8.8)
 
     fig.tight_layout()
     fig.savefig(out_path)
@@ -164,31 +167,32 @@ def _plot_calibration_heatmaps_and_channels(
             grid[ch.row_idx, ch.grid_col - 1] = vals[ch.ch_id]
         return grid
 
-    fig = plt.figure(figsize=(17.2, 9.6), constrained_layout=True)
-    outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.12], hspace=0.14)
+    fig = plt.figure(figsize=(13.8, 8.2), constrained_layout=True)
+    outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.15], hspace=0.14)
     gs_top = outer[0].subgridspec(1, 4, wspace=0.28)
-    gs_bot = outer[1].subgridspec(1, 3, wspace=0.24)
+    gs_bot = outer[1].subgridspec(1, 3, wspace=0.25)
 
     # Top row: 4 heatmaps across 8x16 staggered array (including dominant constant phase offset phi0_i)
     panels = [
         (to_grid(cal_res["delta_tau_s"] * 1e12), "时延差 $\\Delta\\tau_i$ (ps)", "coolwarm", (-280, 280)),
         (to_grid(cal_res["gain_mean"]), "带内增益比 $\\bar{G}_i$", "viridis", (0.35, 1.25)),
-        (to_grid(cal_res["phi0_rad"]), "主导常相位偏置 $\\phi_{0,i}$ (rad)", "twilight_shifted", (-np.pi, np.pi)),
-        (to_grid(cal_res["phase_resid_rms_rad"]), "非线性剩余相位 $\\psi_{i,\\mathrm{rms}}$ (rad)", "magma", (0.0, 0.24)),
+        (to_grid(cal_res["phi0_rad"]), "常相位偏置 $\\phi_{0,i}$ (rad)", "twilight_shifted", (-np.pi, np.pi)),
+        (to_grid(cal_res["phase_resid_rms_rad"]), "非线性相偏 $\\psi_{i,\\mathrm{rms}}$ (rad)", "magma", (0.0, 0.24)),
     ]
     for col, (grid, title, cmap, (vmin, vmax)) in enumerate(panels):
         ax = fig.add_subplot(gs_top[0, col])
         cmap_obj = plt.get_cmap(cmap).copy()
         cmap_obj.set_bad(color="#eeeeee")
         im = ax.imshow(grid, cmap=cmap_obj, vmin=vmin, vmax=vmax, aspect="auto")
-        ax.plot(7, 3, marker="*", color="red", markersize=10, label="Tx (4,4)")
-        ax.set_title(title, fontsize=10.5)
-        ax.set_xlabel("交错网格列 (1~16)", fontsize=9.0)
+        ax.plot(7, 3, marker="*", color="red", markersize=11, label="Tx (4,4)")
+        ax.set_title(title, fontsize=11.5)
+        ax.set_xlabel("交错网格列 (1~16)", fontsize=10.5)
         if col == 0:
-            ax.set_ylabel("阵列行号 (1~8)", fontsize=9.0)
-        ax.set_xticks(range(0, 16, 3), [str(i + 1) for i in range(0, 16, 3)], fontsize=8.5)
-        ax.set_yticks(range(8), [str(i + 1) for i in range(8)], fontsize=8.5)
-        fig.colorbar(im, ax=ax, fraction=0.055, pad=0.03)
+            ax.set_ylabel("阵列行号 (1~8)", fontsize=10.5)
+        ax.set_xticks(range(0, 16, 3), [str(i + 1) for i in range(0, 16, 3)], fontsize=9.5)
+        ax.set_yticks(range(8), [str(i + 1) for i in range(8)], fontsize=9.5)
+        cb = fig.colorbar(im, ax=ax, fraction=0.055, pad=0.03)
+        cb.ax.tick_params(labelsize=9.0)
 
     # Bottom row: TRUE out-of-sample (Metal Test) responses across full working band [0.35, 1.65] GHz
     rep_specs = [
@@ -196,7 +200,7 @@ def _plot_calibration_heatmaps_and_channels(
         ("Row4 k=7 (低增益)", channel_id_from_rk(4, 7), "#e41a1c"),
         ("Row8 k=2 (大时延)", channel_id_from_rk(8, 2), "#377eb8"),
         ("Row8 k=6 (弱响应)", channel_id_from_rk(8, 6), "#4daf4a"),
-        ("Row8 k=7 (极弱通道)", channel_id_from_rk(8, 7), "#984ea3"),
+        ("Row8 k=7 (极弱)", channel_id_from_rk(8, 7), "#984ea3"),
     ]
     H_raw = oos_metal["H_oos_raw"]
     H_after = oos_metal["H_oos_cal"]
@@ -213,7 +217,7 @@ def _plot_calibration_heatmaps_and_channels(
             (work_band[0] + taper_hz) / 1e9,
             color="#e0e0e0",
             alpha=0.55,
-            label="升余弦过渡带 (50 MHz)",
+            label="50 MHz 过渡带",
         )
         ax_b.axvspan(
             (work_band[1] - taper_hz) / 1e9,
@@ -224,29 +228,32 @@ def _plot_calibration_heatmaps_and_channels(
 
     for label, cid, col in rep_specs:
         if cid == rep_specs[0][1]:
-            ax_amp.plot(f_ghz, np.abs(H_after[cid, work_mask]), ls="-", lw=1.8, color=col, label=f"{label} 恒为1")
+            ax_amp.plot(f_ghz, np.abs(H_after[cid, work_mask]), ls="-", lw=2.0, color=col, label=f"{label}")
         else:
-            ax_amp.plot(f_ghz, np.abs(H_raw[cid, work_mask]), ls="--", lw=1.3, color=col, alpha=0.65, label=f"{label} 校准前")
-            ax_amp.plot(f_ghz, np.abs(H_after[cid, work_mask]), ls="-", lw=1.8, color=col, label=f"{label} 校准后")
+            ax_amp.plot(f_ghz, np.abs(H_raw[cid, work_mask]), ls="--", lw=1.4, color=col, alpha=0.6)
+            ax_amp.plot(f_ghz, np.abs(H_after[cid, work_mask]), ls="-", lw=2.0, color=col, label=f"{label} 校准后")
 
         ph_before = np.unwrap(np.angle(H_raw[cid, work_mask]))
         ph_after = np.unwrap(np.angle(H_after[cid, work_mask]))
-        ax_ph.plot(f_ghz, ph_before, ls="--", lw=1.3, color=col, alpha=0.65)
-        ax_ph.plot(f_ghz, ph_after, ls="-", lw=1.8, color=col, label=label)
+        ax_ph.plot(f_ghz, ph_before, ls="--", lw=1.4, color=col, alpha=0.6)
+        ax_ph.plot(f_ghz, ph_after, ls="-", lw=2.0, color=col, label=label)
 
-    ax_amp.set_title("检验集实测带内幅频响应 (虚线=校准前, 实线=校准后)")
-    ax_amp.set_xlabel("数字频率 $f_D$ (GHz)")
-    ax_amp.set_ylabel("相对幅度增益 $|H_{\\mathrm{OOS}}|$")
+    ax_amp.set_title("检验集带内幅频 (虚=前, 实=后)", fontsize=11.5)
+    ax_amp.set_xlabel("数字频率 $f_D$ (GHz)", fontsize=10.5)
+    ax_amp.set_ylabel("相对幅度增益 $|H_{\\mathrm{OOS}}|$", fontsize=10.5)
     ax_amp.set_xlim(work_band[0] / 1e9, work_band[1] / 1e9)
+    ax_amp.set_ylim(0.05, 1.48)
+    ax_amp.tick_params(labelsize=9.5)
     ax_amp.grid(True, alpha=0.3)
-    ax_amp.legend(fontsize=6.4, ncol=2)
+    ax_amp.legend(fontsize=8.6, ncol=2, loc="lower center")
 
-    ax_ph.set_title("检验集实测带内相频响应 (含主导常相偏 $\\phi_{0,i}$ 归零)")
-    ax_ph.set_xlabel("数字频率 $f_D$ (GHz)")
-    ax_ph.set_ylabel("实测相对相位 (rad)")
+    ax_ph.set_title("检验集带内相频 ($\\phi_{0,i}$ 归零)", fontsize=11.5)
+    ax_ph.set_xlabel("数字频率 $f_D$ (GHz)", fontsize=10.5)
+    ax_ph.set_ylabel("实测相对相位 (rad)", fontsize=10.5)
     ax_ph.set_xlim(work_band[0] / 1e9, work_band[1] / 1e9)
+    ax_ph.tick_params(labelsize=9.5)
     ax_ph.grid(True, alpha=0.3)
-    ax_ph.legend(fontsize=7.2)
+    ax_ph.legend(fontsize=8.6, ncol=2, loc="upper left")
 
     # Panel 6: Time-domain normalized MF waveforms aligned to theoretical tau_i(d_m)
     grp, al_spec = sample_group
@@ -257,58 +264,65 @@ def _plot_calibration_heatmaps_and_channels(
     diff_cal = diff_raw * W
     mf_raw = matched_filter_analytic(diff_raw, freqs=freqs, band=cal_res["band_work"], upsample=8)
     mf_cal = matched_filter_analytic(diff_cal, freqs=freqs, band=cal_res["band_work"], upsample=8)
-    t_grid = np.arange(NP * 8) * (TS / 8.0)
     dt_ns = np.linspace(-1.5, 1.5, 121)
 
     for label, cid, col in rep_specs:
-        # Evaluate real part after 2nd-Nyquist demodulation around tau_i[cid]
         t_eval = tau_i[cid] + dt_ns * 1e-9
-        # Simple linear/cubic via common.eval_coherent_2nd_nyquist
         from common import eval_coherent_2nd_nyquist
 
         w_raw = eval_coherent_2nd_nyquist(mf_raw[cid], upsample=8, tau_s=t_eval)
         w_cal = eval_coherent_2nd_nyquist(mf_cal[cid], upsample=8, tau_s=t_eval)
         norm_r = np.max(np.abs(w_raw)) + 1e-12
         norm_c = np.max(np.abs(w_cal)) + 1e-12
-        ax_wf.plot(dt_ns, np.real(w_raw) / norm_r, ls="--", lw=1.1, color=col, alpha=0.55)
-        ax_wf.plot(dt_ns, np.real(w_cal) / norm_c, ls="-", lw=1.8, color=col, label=label)
+        ax_wf.plot(dt_ns, np.real(w_raw) / norm_r, ls="--", lw=1.3, color=col, alpha=0.55)
+        ax_wf.plot(dt_ns, np.real(w_cal) / norm_c, ls="-", lw=2.0, color=col, label=label)
 
-    ax_wf.axvline(0.0, color="k", ls=":", lw=1.0)
-    ax_wf.set_title(f"校准前后几何对齐脉压实部波形 ({grp['name']})")
-    ax_wf.set_xlabel("相对理论到达时刻偏移 $t - \\tau_i(d_m)$ (ns)")
-    ax_wf.set_ylabel("归一化相干实部幅值")
+    ax_wf.axvline(0.0, color="k", ls=":", lw=1.2)
+    ax_wf.set_title(f"校准前后脉压实部对齐 ({grp['name']})", fontsize=11.5)
+    ax_wf.set_xlabel("理论到达时刻偏移 $t - \\tau_i(d_m)$ (ns)", fontsize=10.5)
+    ax_wf.set_ylabel("归一化相干实部幅值", fontsize=10.5)
+    ax_wf.tick_params(labelsize=9.5)
     ax_wf.grid(True, alpha=0.3)
-    ax_wf.legend(fontsize=7.5)
+    ax_wf.legend(fontsize=8.8, loc="upper right")
 
     fig.savefig(out_path)
     plt.close(fig)
 
 
 def _plot_tau0_and_wiener(cal_res: dict[str, Any], out_path: Path) -> None:
-    fig, axes = plt.subplots(1, 2, figsize=(12.6, 4.8))
+    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.4))
 
-    # Left: Linear regression tau_ref^(m) vs R_ref(d_m)
+    # Left: Fixed-c zero-offset calibration line vs unconstrained 2-param OLS dashed line
     r_m = cal_res["r_ref_cal_m"]
     tau_ns = cal_res["tau_ref_obs_s"] * 1e9
     tau0_ns = cal_res["tau0_sys_s"] * 1e9
+    slope_ols, intercept_ols = np.polyfit(r_m, tau_ns, 1)
     r_line = np.linspace(r_m.min() - 0.08, r_m.max() + 0.08, 100)
-    axes[0].scatter(r_m, tau_ns, color="#1f78b4", s=55, zorder=5, label="金属板实测主回波峰 $\\tau_{\\mathrm{ref}}^{(m)}$")
+    axes[0].scatter(r_m, tau_ns, color="#1f78b4", s=60, zorder=5, label="金属板实测主回波峰 $\\tau_{\\mathrm{ref}}^{(m)}$")
     axes[0].plot(
         r_line,
         tau0_ns + (r_line / C_LIGHT) * 1e9,
         "r-",
-        lw=2.0,
+        lw=2.3,
         label=(
-            f"物理回归 $\\tau_0 + R_{{\\mathrm{{ref}}}}/c$\n"
-            f"$\\tau_{{0,\\mathrm{{sys}}}} = {tau0_ns:.4f} \\pm {cal_res['tau0_sys_std_s']*1e9:.4f}$ ns\n"
-            f"$c_{{\\mathrm{{fit}}}} = {cal_res['tau0_slope_c_mps']/1e8:.4f}\\times 10^8$ m/s ($R^2={cal_res['tau0_fit_r2']:.5f}$)"
+            f"固定真空光速 $c$ 零偏标定\n"
+            f"$\\tau_{{0,\\mathrm{{sys}}}} = {tau0_ns:.4f} \\pm {cal_res['tau0_sys_std_s']*1e9:.4f}$ ns"
         ),
     )
-    axes[0].set_title("参考通道系统绝对零偏 $\\tau_{0,\\mathrm{sys}}$ 标定回归")
-    axes[0].set_xlabel("参照通道理论双程几何路径 $R_{\\mathrm{ref}}(d_m)$ (m)")
-    axes[0].set_ylabel("实测主回波到达时刻 $\\tau_{\\mathrm{ref}}^{(m)}$ (ns)")
+    axes[0].plot(
+        r_line,
+        intercept_ols + slope_ols * r_line,
+        color="#1b9e77",
+        ls="--",
+        lw=1.9,
+        label=f"单通道自由斜率拟合 ($R^2={cal_res['tau0_fit_r2']:.4f}$)",
+    )
+    axes[0].set_title("参考通道系统绝对零偏 $\\tau_{0,\\mathrm{sys}}$ 标定回归", fontsize=11.5)
+    axes[0].set_xlabel("参照通道理论双程几何路径 $R_{\\mathrm{ref}}(d_m)$ (m)", fontsize=10.5)
+    axes[0].set_ylabel("实测主回波到达时刻 $\\tau_{\\mathrm{ref}}^{(m)}$ (ns)", fontsize=10.5)
+    axes[0].tick_params(labelsize=9.5)
     axes[0].grid(True, alpha=0.3)
-    axes[0].legend(fontsize=8.5)
+    axes[0].legend(fontsize=9.2, loc="upper left")
 
     # Right: Wiener filter magnitude |W_i(f_D)| and cosine edge taper
     freqs = cal_res["freqs"]
@@ -321,18 +335,19 @@ def _plot_tau0_and_wiener(cal_res: dict[str, Any], out_path: Path) -> None:
         ("Row4 k=3 (参照)", channel_id_from_rk(4, 3), "#222222"),
         ("Row4 k=7 (低增益)", channel_id_from_rk(4, 7), "#e41a1c"),
         ("Row8 k=2 (边缘)", channel_id_from_rk(8, 2), "#377eb8"),
-        ("Row8 k=7 (极弱+正则限幅)", channel_id_from_rk(8, 7), "#984ea3"),
+        ("Row8 k=7 (极弱+限幅)", channel_id_from_rk(8, 7), "#984ea3"),
     ]
-    axes[1].plot(f_ghz, taper, "k:", lw=1.5, label="带边升余弦渐变窗 $T(f_D)$")
+    axes[1].plot(f_ghz, taper, "k:", lw=1.8, label="带边升余弦渐变窗 $T(f_D)$")
     for lbl, cid, col in show_chs:
-        axes[1].plot(f_ghz, np.abs(W[cid]), lw=1.8, color=col, label=lbl)
-    axes[1].axvline(0.35, color="gray", ls="--", lw=0.9)
-    axes[1].axvline(1.65, color="gray", ls="--", lw=0.9)
-    axes[1].set_title("自适应正则化 Wiener 逆滤波幅频响应 $|W_i(f_D)|$")
-    axes[1].set_xlabel("数字频率 $f_D$ (GHz)")
-    axes[1].set_ylabel("逆滤波器增益 $|W_i(f_D)|$")
+        axes[1].plot(f_ghz, np.abs(W[cid]), lw=2.0, color=col, label=lbl)
+    axes[1].axvline(0.35, color="gray", ls="--", lw=1.0)
+    axes[1].axvline(1.65, color="gray", ls="--", lw=1.0)
+    axes[1].set_title("自适应正则化 Wiener 逆滤波幅频 $|W_i(f_D)|$", fontsize=11.5)
+    axes[1].set_xlabel("数字频率 $f_D$ (GHz)", fontsize=10.5)
+    axes[1].set_ylabel("逆滤波器增益 $|W_i(f_D)|$", fontsize=10.5)
+    axes[1].tick_params(labelsize=9.5)
     axes[1].grid(True, alpha=0.3)
-    axes[1].legend(fontsize=8)
+    axes[1].legend(fontsize=9.0, loc="upper right")
 
     fig.tight_layout()
     fig.savefig(out_path)
@@ -348,7 +363,7 @@ def _plot_direct_wave_suppression(
     dw_eval_wall: dict[str, Any],
     out_path: Path,
 ) -> None:
-    fig, axes = plt.subplots(1, 3, figsize=(15.5, 4.6))
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 4.3))
     freqs = cal_res["freqs"]
     band = cal_res["band_work"]
     ref_ch = cal_res["ref_ch_id"]
@@ -379,26 +394,27 @@ def _plot_direct_wave_suppression(
         for lbl, spec_x, col, ls in [
             ("校准后原始信号", y_cal, "#7f7f7f", "-"),
             ("方案 A: 直接空场相减", e_sub, "#ff7f00", "--"),
-            ("方案 B: 早时 SVD (K=1, 主方案)", e_svd1, "#1f78b4", "-"),
-            ("方案 B: 正则 SVD (K=2)", e_svd2_reg, "#33a02c", "-."),
-            ("对照: 无正则 SVD (K=2, 过拟合)", e_svd2_unreg, "#e41a1c", ":"),
+            ("方案 B: 早时 SVD K=1 (主)", e_svd1, "#1f78b4", "-"),
+            ("方案 B: 正则 SVD K=2", e_svd2_reg, "#33a02c", "-."),
+            ("对照: 无正则 K=2", e_svd2_unreg, "#e41a1c", ":"),
         ]:
             mf = matched_filter_analytic(spec_x[ref_ch : ref_ch + 1], freqs=freqs, band=band, upsample=4)[0]
             if lbl == "校准后原始信号":
                 ref_pk = np.max(np.abs(mf[win_plot]))
             db = 20.0 * np.log10(np.maximum(np.abs(mf[win_plot]), 1e5) / ref_pk)
-            ax.plot(t_ns[win_plot], db, color=col, ls=ls, lw=1.7, label=lbl)
+            ax.plot(t_ns[win_plot], db, color=col, ls=ls, lw=1.9, label=lbl)
 
         ax.axvspan(bounds[ref_ch, 0] * 1e9, bounds[ref_ch, 1] * 1e9, color="#ffcccc", alpha=0.35, label="早时窗 $\\Omega_{\\mathrm{dw}}$")
         _, _, rho_m = get_tx_rx_positions_m(0.0)
         t_tgt_ns = (cal_res["tau0_sys_s"] + np.hypot(rho_m[ref_ch], 2.0 * grp["distance_m"]) / C_LIGHT) * 1e9
-        ax.axvline(t_tgt_ns, color="green", ls=":", lw=1.5, label=f"理论主回波 ({t_tgt_ns:.2f} ns)")
-        ax.set_title(f"{title_pfx} 直射波抑制对比 (Row4 k=3)")
-        ax.set_xlabel("规范时间 $t$ (ns)")
-        ax.set_ylabel("相对原始直波峰值幅度 (dB)")
+        ax.axvline(t_tgt_ns, color="green", ls=":", lw=1.7, label=f"理论主回波 ({t_tgt_ns:.2f} ns)")
+        ax.set_title(f"{title_pfx} 直射波抑制", fontsize=11.5)
+        ax.set_xlabel("规范时间 $t$ (ns)", fontsize=10.5)
+        ax.set_ylabel("相对直波峰值幅度 (dB)", fontsize=10.5)
         ax.set_ylim(-55, 3)
+        ax.tick_params(labelsize=9.5)
         ax.grid(True, alpha=0.3)
-        ax.legend(fontsize=6.8, loc="lower right")
+        ax.legend(fontsize=8.6, loc="lower right")
 
     # Panel C: Quantitative DWSR & TCR comparison bars + out-of-window late noise annotation
     methods = [
@@ -415,19 +431,20 @@ def _plot_direct_wave_suppression(
     m_tcr = [dw_eval_metal["summary"][m]["tcr_db_mean"] for m in methods]
     w_tcr = [dw_eval_wall["summary"][m]["tcr_db_mean"] for m in methods]
 
-    axes[2].bar(x - 1.5 * w, m_dwsr, width=w, label="金属板 DWSR (dB)", color="#1b9e77")
-    axes[2].bar(x - 0.5 * w, w_dwsr, width=w, label="墙体 DWSR (dB)", color="#66a61e")
-    axes[2].bar(x + 0.5 * w, m_tcr, width=w, label="金属板 TCR (dB)", color="#7570b3")
-    axes[2].bar(x + 1.5 * w, w_tcr, width=w, label="墙体 TCR (dB)", color="#e7298a")
+    axes[2].bar(x - 1.5 * w, m_dwsr, width=w, label="金属板 DWSR", color="#1b9e77")
+    axes[2].bar(x - 0.5 * w, w_dwsr, width=w, label="墙体 DWSR", color="#66a61e")
+    axes[2].bar(x + 0.5 * w, m_tcr, width=w, label="金属板 TCR", color="#7570b3")
+    axes[2].bar(x + 1.5 * w, w_tcr, width=w, label="墙体 TCR", color="#e7298a")
     for xi, vals in enumerate(zip(m_dwsr, w_dwsr, m_tcr, w_tcr)):
         for off, val in zip([-1.5 * w, -0.5 * w, 0.5 * w, 1.5 * w], vals):
-            axes[2].text(xi + off, val + 0.6, f"{val:.1f}", ha="center", va="bottom", fontsize=6.6)
-    axes[2].set_title("直射波抑制比 (DWSR) 与信杂比 (TCR) 对比")
-    axes[2].set_xticks(x, short_names, fontsize=8.2)
-    axes[2].set_ylabel("分贝 (dB)")
-    axes[2].set_ylim(0, 48.5)
+            axes[2].text(xi + off, val + 0.6, f"{val:.1f}", ha="center", va="bottom", fontsize=8.5)
+    axes[2].set_title("直射波抑制比 DWSR 与信杂比 TCR", fontsize=11.5)
+    axes[2].set_xticks(x, short_names, fontsize=9.5)
+    axes[2].tick_params(axis="y", labelsize=9.5)
+    axes[2].set_ylabel("分贝 (dB)", fontsize=10.5)
+    axes[2].set_ylim(0, 50.0)
     axes[2].grid(True, axis="y", alpha=0.3)
-    axes[2].legend(fontsize=7.2)
+    axes[2].legend(fontsize=8.8, ncol=2, loc="upper left")
 
     fig.tight_layout()
     fig.savefig(out_path)
@@ -435,25 +452,26 @@ def _plot_direct_wave_suppression(
 
 
 def _plot_ranging_results(ranging_res: dict[str, Any], out_path: Path) -> None:
-    fig, axes = plt.subplots(1, 3, figsize=(15.8, 4.8))
+    fig, axes = plt.subplots(1, 3, figsize=(13.2, 4.3))
     curves = ranging_res["sample_curves"]
 
-    # Panel A: Representative focusing curves on a near Wall test record (44cm: 1st-Nyq vs 2nd-Nyq + front vs back peak)
+    # Panel A: Representative focusing curves on a near Wall test record
     wall_keys = [k for k in curves if k.startswith("Wall Test")]
     sample_key = wall_keys[0] if wall_keys else next(iter(curves))
     c_obj = curves[sample_key]
     dg = c_obj["d_grid_cm"]
-    axes[0].plot(dg, c_obj["J_single_cal"] / np.max(c_obj["J_single_cal"]), ":", lw=1.4, color="#999999", label="单通道 (Row4 k=3)")
-    axes[0].plot(dg, c_obj["J_1st_nyq"] / np.max(c_obj["J_1st_nyq"]), "-.", lw=1.4, color="#7570b3", label="63通道 1st-Nyq 相干")
-    axes[0].plot(dg, c_obj["J_incoh"] / np.max(c_obj["J_incoh"]), "--", lw=1.5, color="#ff7f00", label="63通道非相干叠加")
-    axes[0].plot(dg, c_obj["J_coh"] / np.max(c_obj["J_coh"]), "-", lw=2.1, color="#e41a1c", label="63通道 2nd-Nyq 相干聚焦")
-    axes[0].axvline(c_obj["true_cm"], color="green", ls="--", lw=1.5, label=f"真值 {c_obj['true_cm']:.1f} cm (预测 {c_obj['d_hat_cm']:.2f} cm)")
-    axes[0].set_title(f"墙体聚焦能量谱与首峰判别 ({sample_key.split('::')[-1]})")
-    axes[0].set_xlabel("候选垂直距离 $d$ (cm)")
-    axes[0].set_ylabel("归一化聚焦能量")
+    axes[0].plot(dg, c_obj["J_single_cal"] / np.max(c_obj["J_single_cal"]), ":", lw=1.6, color="#888888", label="单通道 (Row4 k=3)")
+    axes[0].plot(dg, c_obj["J_1st_nyq"] / np.max(c_obj["J_1st_nyq"]), "-.", lw=1.6, color="#7570b3", label="63通道 1st-Nyq 相干")
+    axes[0].plot(dg, c_obj["J_incoh"] / np.max(c_obj["J_incoh"]), "--", lw=1.8, color="#ff7f00", label="63通道非相干叠加")
+    axes[0].plot(dg, c_obj["J_coh"] / np.max(c_obj["J_coh"]), "-", lw=2.3, color="#e41a1c", label="63通道 2nd-Nyq 相干")
+    axes[0].axvline(c_obj["true_cm"], color="green", ls="--", lw=1.7, label=f"真值 {c_obj['true_cm']:.1f} (估 {c_obj['d_hat_cm']:.2f} cm)")
+    axes[0].set_title(f"墙体聚焦能量谱 ({sample_key.split('::')[-1]})", fontsize=11.5)
+    axes[0].set_xlabel("候选垂直距离 $d$ (cm)", fontsize=10.5)
+    axes[0].set_ylabel("归一化聚焦能量", fontsize=10.5)
     axes[0].set_xlim(32, 160)
+    axes[0].tick_params(labelsize=9.5)
     axes[0].grid(True, alpha=0.3)
-    axes[0].legend(fontsize=7.3)
+    axes[0].legend(fontsize=8.8, loc="upper right")
 
     # Panel B: Predicted vs True distance across all splits (Main model)
     df_det = pd.DataFrame(ranging_res["details"])
@@ -461,20 +479,21 @@ def _plot_ranging_results(ranging_res: dict[str, Any], out_path: Path) -> None:
     split_styles = [
         ("Metal Cal", "o", "#1b9e77", "金属板 校准集 (n=10)"),
         ("Metal Test", "s", "#377eb8", "金属板 检验集 (n=10)"),
-        ("Wall Cal (Cross-Target)", "^", "#ff7f00", "墙体 跨目标校准集 (n=10)"),
-        ("Wall Test (Cross-Target)", "D", "#e41a1c", "墙体 跨目标检验集 (n=10)"),
+        ("Wall Cal (Cross-Target)", "^", "#ff7f00", "墙体 跨目标校准 (n=10)"),
+        ("Wall Test (Cross-Target)", "D", "#e41a1c", "墙体 跨目标检验 (n=10)"),
     ]
     d_line = np.linspace(38, 126, 100)
-    axes[1].plot(d_line, d_line, "k--", lw=1.2, label="理想零误差线 ($\\hat{d}=d$)")
+    axes[1].plot(d_line, d_line, "k--", lw=1.4, label="理想零误差线 ($\\hat{d}=d$)")
     for sp, mk, col, lbl in split_styles:
         sub = main_df[main_df["split"] == sp]
         if len(sub) > 0:
-            axes[1].scatter(sub["distance_true_cm"], sub["distance_pred_cm"], marker=mk, color=col, s=48, alpha=0.9, label=lbl)
-    axes[1].set_title("主模型预测距离 vs 实测真值 (含跨目标泛化)")
-    axes[1].set_xlabel("真实垂直距离 $d$ (cm)")
-    axes[1].set_ylabel("模型估计距离 $\\hat{d}$ (cm)")
+            axes[1].scatter(sub["distance_true_cm"], sub["distance_pred_cm"], marker=mk, color=col, s=52, alpha=0.9, label=lbl)
+    axes[1].set_title("主模型预测距离 vs 实测真值", fontsize=11.5)
+    axes[1].set_xlabel("真实垂直距离 $d$ (cm)", fontsize=10.5)
+    axes[1].set_ylabel("模型估计距离 $\\hat{d}$ (cm)", fontsize=10.5)
+    axes[1].tick_params(labelsize=9.5)
     axes[1].grid(True, alpha=0.3)
-    axes[1].legend(fontsize=7.5)
+    axes[1].legend(fontsize=8.8, loc="upper left")
 
     # Panel C: RMSE ablation across 6 models on Metal Test & Cross-Target Wall Test
     df_sum = pd.DataFrame(ranging_res["summary"])
@@ -486,22 +505,23 @@ def _plot_ranging_results(ranging_res: dict[str, Any], out_path: Path) -> None:
         "63-ch Huber WLS-TOA",
         "63-ch Coherent 2nd-Nyq (Main)",
     ]
-    short_m = ["单通道\n未校准", "单通道\n校准", "63通道\n一区相干", "63通道\n非相干", "Huber\nWLS-TOA", "63通道\n二区相干"]
+    short_m = ["单通道\n未校准", "单通道\n校准", "63通道\n一区", "63通道\n非相干", "Huber\nWLS", "63通道\n二区(主)"]
     x = np.arange(len(models))
     bw = 0.36
     m_rmse = [float(df_sum[(df_sum["split"] == "Metal Test") & (df_sum["model"] == m)]["rmse_cm"].iloc[0]) for m in models]
     w_rmse = [float(df_sum[(df_sum["split"] == "Wall Test (Cross-Target)") & (df_sum["model"] == m)]["rmse_cm"].iloc[0]) for m in models]
     axes[2].bar(x - bw / 2, m_rmse, width=bw, color="#377eb8", label="金属板检验集 RMSE")
-    axes[2].bar(x + bw / 2, w_rmse, width=bw, color="#e41a1c", label="墙体跨目标检验集 RMSE")
+    axes[2].bar(x + bw / 2, w_rmse, width=bw, color="#e41a1c", label="墙体跨目标检验 RMSE")
     for xi, (mv, wv) in enumerate(zip(m_rmse, w_rmse)):
-        axes[2].text(xi - bw / 2, mv + 0.05, f"{mv:.2f}", ha="center", va="bottom", fontsize=7)
-        axes[2].text(xi + bw / 2, wv + 0.05, f"{wv:.2f}", ha="center", va="bottom", fontsize=7)
-    axes[2].set_title("检验集测距模型消融对比 (RMSE, cm)")
-    axes[2].set_xticks(x, short_m, fontsize=8)
-    axes[2].set_ylabel("均方根误差 RMSE (cm)")
-    axes[2].set_ylim(0, 2.25)
+        axes[2].text(xi - bw / 2, mv + 0.05, f"{mv:.2f}", ha="center", va="bottom", fontsize=8.5)
+        axes[2].text(xi + bw / 2, wv + 0.05, f"{wv:.2f}", ha="center", va="bottom", fontsize=8.5)
+    axes[2].set_title("检验集测距模型消融 (RMSE, cm)", fontsize=11.5)
+    axes[2].set_xticks(x, short_m, fontsize=9.2)
+    axes[2].tick_params(axis="y", labelsize=9.5)
+    axes[2].set_ylabel("均方根误差 RMSE (cm)", fontsize=10.5)
+    axes[2].set_ylim(0, 2.35)
     axes[2].grid(True, axis="y", alpha=0.3)
-    axes[2].legend(fontsize=8)
+    axes[2].legend(fontsize=9.0, loc="upper right")
 
     fig.tight_layout()
     fig.savefig(out_path)
@@ -893,6 +913,109 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
     assert prep["spec_clean"].shape == (63, len(freqs))
     assert prep["time_clean"].shape == (63, NP)
 
+    # 5b. Near-to-Far extrapolation blind test & blind-peak coherence efficiency (Task A.1)
+    metal_all_al = sorted(
+        metal_cal_al + metal_test_al,
+        key=lambda pair: (float(pair[0]["distance_m"]), int(pair[0]["data_index"])),
+    )
+    wall_all_al = sorted(
+        wall_cal_al + wall_test_al,
+        key=lambda pair: (float(pair[0]["distance_m"]), int(pair[0]["data_index"])),
+    )
+    metal_near10_al = metal_all_al[:10]
+    metal_far10_al = metal_all_al[-10:]
+    wall_far10_al = wall_all_al[-10:]
+
+    cal_near10 = calibrate_channels(
+        cal_groups=[g for g, _ in metal_near10_al],
+        empty_records=empty_records,
+        ref_empty_info=empty_info,
+        per_row_align=True,
+        cal_aligned_specs=[sp for _, sp in metal_near10_al],
+    )
+    dw_near10 = build_direct_wave_model(
+        aligned_empty_specs=empty_info["al_per_row_specs"],
+        wiener_filters=cal_near10["wiener_filters"],
+        t_dw_ref_s=cal_near10["t_dw_ref_s"],
+        tau0_sys_s=cal_near10["tau0_sys_s"],
+        freqs=freqs,
+        band=BAND_WORK,
+        template_indices=cal_near10["empty_template_indices"],
+    )
+    oos_extrap_metal_far10 = evaluate_calibration_oos(metal_far10_al, cal_near10)
+    oos_extrap_wall_far10 = evaluate_calibration_oos(wall_far10_al, cal_near10)
+    rng_extrap = evaluate_ranging_suite(
+        datasets={
+            "Metal Far-10 Extrap": metal_far10_al,
+            "Wall Far-10 Extrap": wall_far10_al,
+        },
+        calibration_bundle={**cal_near10, **dw_near10},
+        dw_model=dw_near10,
+    )
+    df_extrap_sum = pd.DataFrame(rng_extrap["summary"])
+
+    def _extract_main_rng_row(split_lbl: str) -> dict[str, float]:
+        row = df_extrap_sum[
+            (df_extrap_sum["split"] == split_lbl)
+            & (df_extrap_sum["model"] == "63-ch Coherent 2nd-Nyq (Main)")
+        ].iloc[0]
+        return {
+            "mae_cm": float(row["mae_cm"]),
+            "rmse_cm": float(row["rmse_cm"]),
+            "max_abs_cm": float(row["max_abs_cm"]),
+            "bias_cm": float(row["bias_cm"]),
+        }
+
+    from common import eval_coherent_2nd_nyquist as _eval_coh_blind
+
+    _, _, rho_m_blind = get_tx_rx_positions_m(0.0)
+    blind_coh_summary: dict[str, Any] = {}
+    for split_lbl, recs_split in (
+        ("Metal Test", metal_test_al),
+        ("Wall Test (Cross-Target)", wall_test_al),
+    ):
+        eta_svd_list: list[float] = []
+        eta_sub_list: list[float] = []
+        for grp_b, al_sp_b in recs_split:
+            c_key = f"{split_lbl}::{grp_b['name']}"
+            d_hat_m = float(ranging_res["sample_curves"][c_key]["d_hat_cm"]) / 100.0
+            taus_hat = cal_metal["tau0_sys_s"] + np.hypot(rho_m_blind, 2.0 * d_hat_m) / C_LIGHT
+
+            e_svd_b, _, _ = suppress_direct_wave_svd(
+                al_sp_b * cal_metal["wiener_filters"],
+                dw_model["empty_cal_svd_basis"],
+                dw_model["dw_window_bounds_s"],
+                k_svd=1,
+                freqs=freqs,
+                band=BAND_WORK,
+            )
+            mf_svd_b = matched_filter_analytic(e_svd_b, freqs=freqs, band=BAND_WORK, upsample=4)
+            ca_svd = _eval_coh_blind(mf_svd_b, upsample=4, tau_s=taus_hat)
+            eta_svd_list.append(
+                float(
+                    np.abs(np.sum(cal_metal["channel_weights"] * ca_svd))
+                    / (np.sum(cal_metal["channel_weights"] * np.abs(ca_svd)) + 1e-12)
+                )
+            )
+
+            diff_sub_b = (al_sp_b - cal_metal["D_spec"]) * cal_metal["wiener_filters"]
+            mf_sub_b = matched_filter_analytic(diff_sub_b, freqs=freqs, band=BAND_WORK, upsample=4)
+            ca_sub = _eval_coh_blind(mf_sub_b, upsample=4, tau_s=taus_hat)
+            eta_sub_list.append(
+                float(
+                    np.abs(np.sum(cal_metal["channel_weights"] * ca_sub))
+                    / (np.sum(cal_metal["channel_weights"] * np.abs(ca_sub)) + 1e-12)
+                )
+            )
+
+        blind_coh_summary[split_lbl] = {
+            "n_groups": len(eta_svd_list),
+            "blind_peak_eta_coh_mean": float(np.mean(eta_svd_list)),
+            "blind_peak_eta_coh_std": float(np.std(eta_svd_list)),
+            "blind_peak_eta_coh_min": float(np.min(eta_svd_list)),
+            "blind_peak_eta_coh_template_sub_mean": float(np.mean(eta_sub_list)),
+        }
+
     # 6. Export figures
     _plot_empty_alignment(empty_info, out_dir / "fig1_1_empty_alignment_ablation.png")
     _plot_calibration_heatmaps_and_channels(
@@ -990,6 +1113,43 @@ def run_all(output_dir: str | Path | None = None) -> dict[str, Any]:
         },
         "ranging_summary": ranging_res["summary"],
         "ranging_wall_within_target": ranging_wall_within["summary"],
+        "extrapolation_and_blind_coh": {
+            "near_cal_split": {
+                "n_groups": len(metal_near10_al),
+                "distance_range_cm": [
+                    float(metal_near10_al[0][0]["distance_m"] * 100.0),
+                    float(metal_near10_al[-1][0]["distance_m"] * 100.0),
+                ],
+                "groups": [g["name"] for g, _ in metal_near10_al],
+                "tau0_sys_ns": float(cal_near10["tau0_sys_s"] * 1e9),
+                "tau0_sys_std_ns": float(cal_near10["tau0_sys_std_s"] * 1e9),
+            },
+            "metal_far10_extrap": {
+                "n_groups": len(metal_far10_al),
+                "distance_range_cm": [
+                    float(metal_far10_al[0][0]["distance_m"] * 100.0),
+                    float(metal_far10_al[-1][0]["distance_m"] * 100.0),
+                ],
+                "groups": [g["name"] for g, _ in metal_far10_al],
+                "oos_phase_rms_rad": float(oos_extrap_metal_far10["total_phase_rms_after_rad"]),
+                "oos_eta_coh": float(oos_extrap_metal_far10["coherence_factor_after"]),
+                "oos_nonlinear_phase_rms_rad": float(oos_extrap_metal_far10["nonlinear_phase_rms_after_rad"]),
+                "main_ranging": _extract_main_rng_row("Metal Far-10 Extrap"),
+            },
+            "wall_far10_extrap": {
+                "n_groups": len(wall_far10_al),
+                "distance_range_cm": [
+                    float(wall_far10_al[0][0]["distance_m"] * 100.0),
+                    float(wall_far10_al[-1][0]["distance_m"] * 100.0),
+                ],
+                "groups": [g["name"] for g, _ in wall_far10_al],
+                "oos_phase_rms_rad": float(oos_extrap_wall_far10["total_phase_rms_after_rad"]),
+                "oos_eta_coh": float(oos_extrap_wall_far10["coherence_factor_after"]),
+                "oos_nonlinear_phase_rms_rad": float(oos_extrap_wall_far10["nonlinear_phase_rms_after_rad"]),
+                "main_ranging": _extract_main_rng_row("Wall Far-10 Extrap"),
+            },
+            "main_model_blind_peak_eta_coh": blind_coh_summary,
+        },
     }
     with open(out_dir / "calibration_summary.json", "w", encoding="utf-8") as f:
         json.dump(summary_json, f, indent=2, ensure_ascii=False)

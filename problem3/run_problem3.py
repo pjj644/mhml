@@ -30,6 +30,7 @@ from problem3.imaging_3d import (  # noqa: E402
 )
 from problem3.metal_3d import (  # noqa: E402
     analyze_metal_targets_3d,
+    evaluate_metal_sensitivity_and_generalization,
     plot_metal_3d_results,
     sparse_fista_refine_roi,
 )
@@ -259,6 +260,18 @@ def run_metal_3d_pipeline(
             "z_pad_bounds_cm": list(v.get("z_pad_bounds_cm", [20.5, 80.5])),
             "out_of_grid_energy_absorbed_frac": float(v.get("out_of_grid_energy_absorbed_frac", 0.0)),
         }
+    sensitivity_and_generalization = evaluate_metal_sensitivity_and_generalization(
+        result_3d=res_3d,
+        analysis=analysis,
+        data=data,
+        x_pos_m=x_pos_m,
+        tau0_sys_s=tau0_sys_s,
+        channel_weights=ch_weights,
+        freq_taper=freq_taper,
+        seed=2027,
+        n_synthetic_scenes=12,
+    )
+
     summary = {
         "n_groups": len(groups),
         "n_traces": res_3d.n_traces,
@@ -271,6 +284,7 @@ def run_metal_3d_pipeline(
         "background_wall": analysis.background_wall.to_dict() if analysis.background_wall else None,
         "occlusion_metrics": analysis.occlusion_metrics,
         "fista_summary": fista_summary,
+        "sensitivity_and_generalization": sensitivity_and_generalization,
         "packet_consistency": _summarize_packet_diags(metal_pkt_diags),
     }
     with open(output_dir / "metal_3d_metrics.json", "w", encoding="utf-8") as f:

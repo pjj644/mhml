@@ -266,60 +266,61 @@ def _plot_ablation_figure(
     for ch in table:
         grid_alpha[ch.row_idx, ch.grid_col - 1] = float(np.abs(alpha[ch.ch_id]))
 
-    fig, axes = plt.subplots(2, 3, figsize=(15.8, 9.2), constrained_layout=True)
+    fig, axes = plt.subplots(2, 3, figsize=(13.6, 8.2), constrained_layout=True)
 
     # (a) 63-channel |alpha_i| heatmap on 8x16 staggered array
     ax = axes[0, 0]
     cmap_a = plt.get_cmap("magma").copy()
     cmap_a.set_bad(color="#eeeeee")
     im_a = ax.imshow(grid_alpha, cmap=cmap_a, vmin=0.14, vmax=0.54, aspect="auto")
-    ax.plot(7, 3, marker="*", color="#00E5FF", markersize=11, label="发射阵元 Tx (4,4)")
+    ax.plot(7, 3, marker="*", color="#00E5FF", markersize=12, label="发射阵元 Tx (4,4)")
     ax.set_title(
-        f"(a) 校准集标定 63 路馈线反射幅值 $|\\hat{{\\alpha}}_i|$\n"
-        f"($\\Delta\\tau_{{114}}={dtau_ns:.3f}$ ns, $\\max|\\hat{{\\alpha}}_i|={np.max(np.abs(alpha)):.3f}<1$, 相干中位 {np.median(phase_coh):.3f})",
-        fontsize=9.6,
+        f"(a) 校准集 63 路馈线幅值 $|\\hat{{\\alpha}}_i|$\n"
+        f"($\\Delta\\tau_{{114}}={dtau_ns:.2f}$ ns, $\\max|\\hat{{\\alpha}}_i|={np.max(np.abs(alpha)):.3f}$)",
+        fontsize=10.8,
     )
-    ax.set_xlabel("交错网格列 (1~16)", fontsize=9.2)
-    ax.set_ylabel("阵列行号 (1~8)", fontsize=9.2)
-    ax.set_xticks(range(0, 16, 3), [str(i + 1) for i in range(0, 16, 3)])
-    ax.set_yticks(range(8), [str(i + 1) for i in range(8)])
-    ax.legend(loc="lower right", fontsize=8.0, framealpha=0.88)
+    ax.set_xlabel("交错网格列 (1~16)", fontsize=10.2)
+    ax.set_ylabel("阵列行号 (1~8)", fontsize=10.2)
+    ax.set_xticks(range(0, 16, 3), [str(i + 1) for i in range(0, 16, 3)], fontsize=9.5)
+    ax.set_yticks(range(8), [str(i + 1) for i in range(8)], fontsize=9.5)
+    ax.legend(loc="lower right", fontsize=9.0, framealpha=0.88)
     cb_a = fig.colorbar(im_a, ax=ax, fraction=0.048, pad=0.03)
-    cb_a.set_label("$|\\hat{\\alpha}_i|$", fontsize=9.0)
+    cb_a.set_label("$|\\hat{\\alpha}_i|$", fontsize=10.0)
+    cb_a.ax.tick_params(labelsize=9.2)
 
     # (b) P1 OOS Wall Test sample curve: Baseline vs Causal De-ghosted
     ax = axes[0, 1]
     pk_b = float(np.max(curve_base[np.abs(d_grid_cm - sample_true_cm) <= 4.0])) + 1e-30
     pk_d = float(np.max(curve_dg[np.abs(d_grid_cm - sample_true_cm) <= 4.0])) + 1e-30
-    ax.plot(d_grid_cm, curve_base / pk_b, color="#37474F", lw=1.6, ls="--", alpha=0.85, label="基线 (无去鬼影)")
-    ax.plot(d_grid_cm, curve_dg / pk_d, color="#D81B60", lw=1.9, label="因果最小相位去鬼影")
-    ax.axvline(sample_true_cm, color="#1E88E5", ls=":", lw=1.3, label=f"前表面真值 ({sample_true_cm:.0f} cm)")
+    ax.plot(d_grid_cm, curve_base / pk_b, color="#37474F", lw=1.9, ls="--", alpha=0.85, label="基线 (无去鬼影)")
+    ax.plot(d_grid_cm, curve_dg / pk_d, color="#D81B60", lw=2.2, label="因果最小相位去鬼影")
+    ax.axvline(sample_true_cm, color="#1E88E5", ls=":", lw=1.6, label=f"前表面真值 ({sample_true_cm:.0f} cm)")
     ax.axvspan(sample_true_cm + 106.0, sample_true_cm + 122.0, color="#FFCA28", alpha=0.25, label="+114 cm 馈线鬼峰区")
     ax.set_xlim(32.0, 210.0)
     ax.set_ylim(0.0, 1.12)
     ax.set_title(
-        f"(b) 跨目标墙体检验样本 ({sample_name}) 聚焦曲线\n"
-        f"(墙体检验集均主峰保留 100.1%, +114 cm 鬼峰均压低 -17.4 dB)",
-        fontsize=9.3,
+        f"(b) 墙体检验样本 ({sample_name}) 聚焦曲线\n(主峰保留 100.1%, 鬼峰均压低 -17.4 dB)",
+        fontsize=10.8,
     )
-    ax.set_xlabel("聚焦距离 d (cm)", fontsize=9.2)
-    ax.set_ylabel("归一化 63 通道相干聚焦幅值", fontsize=9.2)
+    ax.set_xlabel("聚焦距离 d (cm)", fontsize=10.2)
+    ax.set_ylabel("归一化 63 通道相干幅值", fontsize=10.2)
+    ax.tick_params(labelsize=9.5)
     ax.grid(True, linestyle="--", alpha=0.35)
-    ax.legend(fontsize=7.8, loc="upper right", framealpha=0.9)
+    ax.legend(fontsize=8.8, loc="upper right", framealpha=0.90)
 
     # (c) Cross-stage quantitative gain summary bar chart
     ax = axes[0, 2]
     oos_m = p1_summary["causal_feeder_deghosting"]["oos_evaluation"]["Metal Test"]
     oos_w = p1_summary["causal_feeder_deghosting"]["oos_evaluation"]["Wall Test (Cross-Target)"]
     labels = [
-        "P1金属\n+114cm",
-        "P1墙体\n+114cm",
-        "P2 2D\n腔体斑",
-        "P2 2D\nSCR_B",
-        "P2 2D\nCNR_B",
-        "P3 3D\n腔体斑",
-        "P3 3D\nSCR_B",
-        "P3 3D\nCNR_B",
+        "P1\n金属",
+        "P1\n墙体",
+        "P2\n腔斑",
+        "P2\nSCR_B",
+        "P2\nCNR_B",
+        "P3\n腔斑",
+        "P3\nSCR_B",
+        "P3\nCNR_B",
     ]
     vals = [
         -float(oos_m["ghost_114cm_suppression_db"]),
@@ -333,13 +334,14 @@ def _plot_ablation_figure(
     ]
     colors = ["#5C6BC0", "#5C6BC0", "#00897B", "#1E88E5", "#1E88E5", "#00897B", "#D81B60", "#D81B60"]
     xpos = np.arange(len(labels))
-    bars = ax.bar(xpos, vals, color=colors, width=0.58, edgecolor="#263238", linewidth=0.6)
+    bars = ax.bar(xpos, vals, color=colors, width=0.58, edgecolor="#263238", linewidth=0.7)
     for b, v in zip(bars, vals):
-        ax.text(b.get_x() + b.get_width() / 2.0, v + 0.55, f"+{v:.1f}", ha="center", va="bottom", fontsize=7.8, fontweight="bold")
-    ax.set_xticks(xpos, labels, fontsize=7.3)
-    ax.set_ylim(0.0, max(vals) + 4.5)
-    ax.set_ylabel("净物理改善幅度 (dB，越大越优)", fontsize=9.2)
-    ax.set_title("(c) 仅由 P1 金属校准集零泄露迁移的跨阶段净收益\n(鬼峰/虚像取压制幅值，SCR/CNR 取增益幅值)", fontsize=9.5)
+        ax.text(b.get_x() + b.get_width() / 2.0, v + 0.55, f"+{v:.1f}", ha="center", va="bottom", fontsize=9.0, fontweight="bold")
+    ax.set_xticks(xpos, labels, fontsize=8.8)
+    ax.set_ylim(0.0, max(vals) + 4.8)
+    ax.tick_params(axis="y", labelsize=9.5)
+    ax.set_ylabel("净物理改善幅度 (dB)", fontsize=10.2)
+    ax.set_title("(c) P1 金属校准集零泄露迁移跨阶段净收益\n(虚像取压制幅值, SCR/CNR 取增益)", fontsize=10.8)
     ax.grid(True, axis="y", linestyle="--", alpha=0.35)
 
     # (d) P2 Row-4 2D CF-BP Baseline
@@ -350,35 +352,36 @@ def _plot_ablation_figure(
     ax = axes[1, 0]
     im_d = ax.imshow(db_p2_b, extent=extent_2d, origin="lower", aspect="auto", cmap="inferno", vmin=-35.0, vmax=0.0)
     _overlay_wall_gt(ax)
-    rect_b = patches.Rectangle((-10.0, 140.0), 105.0, 38.0, lw=1.4, edgecolor="#69F0AE", facecolor="none", ls="--")
+    rect_b = patches.Rectangle((-10.0, 140.0), 105.0, 38.0, lw=1.6, edgecolor="#69F0AE", facecolor="none", ls="--")
     ax.add_patch(rect_b)
-    ax.text(42.5, 126.0, "+114 cm 腔体虚像带", color="#69F0AE", fontsize=8.2, ha="center", va="top", fontweight="bold")
+    ax.text(42.5, 126.0, "+114 cm 腔体虚像带", color="#69F0AE", fontsize=9.2, ha="center", va="top", fontweight="bold")
     ax.set_title(
-        f"(d) 问题 2 二维 CF-BP 基线 (第 4 行)\n"
-        f"(Blob/A={p2_stats['baseline']['blob_rel_A_db']:.2f} dB, SCR_B={p2_stats['baseline']['scr_B_db']:.2f} dB)",
-        fontsize=9.6,
+        f"(d) 问题 2 二维 CF-BP 基线\n(Blob/A={p2_stats['baseline']['blob_rel_A_db']:.1f} dB, SCR_B={p2_stats['baseline']['scr_B_db']:.1f} dB)",
+        fontsize=10.8,
     )
-    ax.set_xlabel("水平位置 x (cm)", fontsize=9.2)
-    ax.set_ylabel("深度距离 y (cm)", fontsize=9.2)
-    ax.legend(loc="lower right", fontsize=7.6, framealpha=0.85)
-    fig.colorbar(im_d, ax=ax, fraction=0.048, pad=0.03, label="归一化幅度 (dB)")
+    ax.set_xlabel("水平位置 x (cm)", fontsize=10.2)
+    ax.set_ylabel("深度距离 y (cm)", fontsize=10.2)
+    ax.tick_params(labelsize=9.5)
+    ax.legend(loc="lower right", fontsize=8.8, framealpha=0.86)
+    cb_d = fig.colorbar(im_d, ax=ax, fraction=0.048, pad=0.03, label="归一化幅度 (dB)")
+    cb_d.ax.tick_params(labelsize=9.2)
 
     # (e) P2 Row-4 2D CF-BP Causal De-ghosted
     ax = axes[1, 1]
     im_e = ax.imshow(db_p2_d, extent=extent_2d, origin="lower", aspect="auto", cmap="inferno", vmin=-35.0, vmax=0.0)
     _overlay_wall_gt(ax)
-    rect_e = patches.Rectangle((-10.0, 140.0), 105.0, 38.0, lw=1.4, edgecolor="#69F0AE", facecolor="none", ls="--")
+    rect_e = patches.Rectangle((-10.0, 140.0), 105.0, 38.0, lw=1.6, edgecolor="#69F0AE", facecolor="none", ls="--")
     ax.add_patch(rect_e)
-    ax.text(42.5, 126.0, "腔体虚像压制 -10.9 dB", color="#69F0AE", fontsize=8.2, ha="center", va="top", fontweight="bold")
+    ax.text(42.5, 126.0, "腔体虚像压制 -10.9 dB", color="#69F0AE", fontsize=9.2, ha="center", va="top", fontweight="bold")
     ax.set_title(
-        f"(e) 问题 2 二维 CF-BP 因果去鬼影\n"
-        f"(Blob/A={p2_stats['causal_deghosted']['blob_rel_A_db']:.2f} dB, SCR_B={p2_stats['causal_deghosted']['scr_B_db']:.2f} dB, "
-        f"CNR_B,occ={p2_stats['causal_deghosted']['cnr_B_occ_db']:+.2f} dB)",
-        fontsize=9.4,
+        f"(e) 问题 2 二维因果去鬼影\n(Blob/A={p2_stats['causal_deghosted']['blob_rel_A_db']:.1f} dB, SCR_B={p2_stats['causal_deghosted']['scr_B_db']:.1f} dB)",
+        fontsize=10.8,
     )
-    ax.set_xlabel("水平位置 x (cm)", fontsize=9.2)
-    ax.set_ylabel("深度距离 y (cm)", fontsize=9.2)
-    fig.colorbar(im_e, ax=ax, fraction=0.048, pad=0.03, label="归一化幅度 (dB)")
+    ax.set_xlabel("水平位置 x (cm)", fontsize=10.2)
+    ax.set_ylabel("深度距离 y (cm)", fontsize=10.2)
+    ax.tick_params(labelsize=9.5)
+    cb_e = fig.colorbar(im_e, ax=ax, fraction=0.048, pad=0.03, label="归一化幅度 (dB)")
+    cb_e.ax.tick_params(labelsize=9.2)
 
     # (f) P3 Wall 3D z=54.5 cm slice Causal De-ghosted
     ax = axes[1, 2]
@@ -386,18 +389,18 @@ def _plot_ablation_figure(
     db_p3_d = _to_db_2d(p3_wall_slice_dg.T, p3_wall_y_cm)
     im_f = ax.imshow(db_p3_d, extent=extent_3d, origin="lower", aspect="auto", cmap="inferno", vmin=-35.0, vmax=0.0)
     _overlay_wall_gt(ax)
-    rect_f = patches.Rectangle((-10.0, 140.0), 105.0, 38.0, lw=1.4, edgecolor="#69F0AE", facecolor="none", ls="--")
+    rect_f = patches.Rectangle((-10.0, 140.0), 105.0, 38.0, lw=1.6, edgecolor="#69F0AE", facecolor="none", ls="--")
     ax.add_patch(rect_f)
-    ax.text(42.5, 126.0, "3D 腔体虚像压制 -20.7 dB", color="#69F0AE", fontsize=8.2, ha="center", va="top", fontweight="bold")
+    ax.text(42.5, 126.0, "3D 腔体虚像压制 -20.7 dB", color="#69F0AE", fontsize=9.2, ha="center", va="top", fontweight="bold")
     ax.set_title(
-        f"(f) 问题 3 三维 CF-BP 因果去鬼影 ($z=54.5$ cm)\n"
-        f"(3D Blob/A={p3_wall_stats['causal_deghosted']['blob_rel_A_db']:.2f} dB, "
-        f"SCR_B={p3_wall_stats['causal_deghosted']['cf_scr_b_3d_db']:.2f} dB, 墙B偏角 {p3_wall_stats['causal_deghosted']['wall_b_tilt_deg']:.2f}°)",
-        fontsize=9.2,
+        f"(f) 问题 3 三维因果去鬼影 (z=54.5 cm)\n(Blob/A={p3_wall_stats['causal_deghosted']['blob_rel_A_db']:.1f} dB, SCR_B={p3_wall_stats['causal_deghosted']['cf_scr_b_3d_db']:.1f} dB)",
+        fontsize=10.8,
     )
-    ax.set_xlabel("水平位置 x (cm)", fontsize=9.2)
-    ax.set_ylabel("深度距离 y (cm)", fontsize=9.2)
-    fig.colorbar(im_f, ax=ax, fraction=0.048, pad=0.03, label="归一化幅度 (dB)")
+    ax.set_xlabel("水平位置 x (cm)", fontsize=10.2)
+    ax.set_ylabel("深度距离 y (cm)", fontsize=10.2)
+    ax.tick_params(labelsize=9.5)
+    cb_f = fig.colorbar(im_f, ax=ax, fraction=0.048, pad=0.03, label="归一化幅度 (dB)")
+    cb_f.ax.tick_params(labelsize=9.2)
 
     fig.savefig(out_path)
     plt.close(fig)

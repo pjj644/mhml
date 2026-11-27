@@ -813,5 +813,100 @@
       "max_abs_cm": 1.0500000000000842,
       "bias_cm": -0.004999999999960036
     }
-  ]
+  ],
+  "extrapolation_and_blind_coh": {
+    "near_cal_split": {
+      "n_groups": 10,
+      "distance_range_cm": [
+        48.0,
+        65.0
+      ],
+      "groups": [
+        "data2-48cm",
+        "data14-48cm",
+        "data13-52cm",
+        "data15-53cm",
+        "data3-54cm",
+        "data12-55cm",
+        "data16-59cm",
+        "data5-60cm",
+        "data11-62cm",
+        "data17-65cm"
+      ],
+      "tau0_sys_ns": 99.95876718543091,
+      "tau0_sys_std_ns": 0.0342708330800409
+    },
+    "metal_far10_extrap": {
+      "n_groups": 10,
+      "distance_range_cm": [
+        68.0,
+        99.0
+      ],
+      "groups": [
+        "data20-68cm",
+        "data1-69cm",
+        "data10-70cm",
+        "data18-70cm",
+        "data19-74cm",
+        "data9-76cm",
+        "data8-83cm",
+        "data4-87cm",
+        "data7-91cm",
+        "data6-99cm"
+      ],
+      "oos_phase_rms_rad": 0.18902316922341522,
+      "oos_eta_coh": 0.9771482575258388,
+      "oos_nonlinear_phase_rms_rad": 0.1358662200238567,
+      "main_ranging": {
+        "mae_cm": 0.16499999999999515,
+        "rmse_cm": 0.18641351882306179,
+        "max_abs_cm": 0.2500000000000502,
+        "bias_cm": -0.054999999999956195
+      }
+    },
+    "wall_far10_extrap": {
+      "n_groups": 10,
+      "distance_range_cm": [
+        76.0,
+        121.0
+      ],
+      "groups": [
+        "data11-76cm",
+        "data3-77cm",
+        "data8-78cm",
+        "data17-81cm",
+        "data10-82cm",
+        "data9-91cm",
+        "data19-93cm",
+        "data18-105cm",
+        "data7-106cm",
+        "data6-121cm"
+      ],
+      "oos_phase_rms_rad": 0.36199090583944155,
+      "oos_eta_coh": 0.905985459594856,
+      "oos_nonlinear_phase_rms_rad": 0.04113122117946807,
+      "main_ranging": {
+        "mae_cm": 0.7950000000000523,
+        "rmse_cm": 0.9111805529092963,
+        "max_abs_cm": 1.7000000000000792,
+        "bias_cm": 0.7950000000000523
+      }
+    },
+    "main_model_blind_peak_eta_coh": {
+      "Metal Test": {
+        "n_groups": 10,
+        "blind_peak_eta_coh_mean": 0.9767088718620187,
+        "blind_peak_eta_coh_std": 0.017698413019548036,
+        "blind_peak_eta_coh_min": 0.9396966021018676,
+        "blind_peak_eta_coh_template_sub_mean": 0.9766942108999283
+      },
+      "Wall Test (Cross-Target)": {
+        "n_groups": 10,
+        "blind_peak_eta_coh_mean": 0.9237888766322502,
+        "blind_peak_eta_coh_std": 0.037201728379192917,
+        "blind_peak_eta_coh_min": 0.8288838387159554,
+        "blind_peak_eta_coh_template_sub_mean": 0.9234948084981058
+      }
+    }
+  }
 }

@@ -11,7 +11,7 @@
     1.5,
     2.0
   ],
-  "elapsed_s": 8.808805200002098,
+  "elapsed_s": 7.892068899999998,
   "device": "cuda",
   "front_wall": {
     "label": "Front Wall A (前墙 A)",
