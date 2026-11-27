@@ -1,9 +1,10 @@
 \documentclass[a4paper,zihao=5]{ctexart}
 
 % ==================== 页面与版式 ====================
-\usepackage[top=2.1cm,bottom=2.1cm,left=2.3cm,right=2.3cm]{geometry}
+\usepackage[top=2.1cm,bottom=2.1cm,left=2.25cm,right=2.25cm]{geometry}
 \usepackage{amsmath,amssymb,bm}
 \usepackage{graphicx}
+\usepackage{adjustbox}
 \usepackage{booktabs,multirow,array,tabularx}
 \usepackage{float}
 \usepackage{placeins}
@@ -11,21 +12,27 @@
 \usepackage{xcolor}
 \usepackage{enumitem}
 \usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
 \usepackage[hidelinks]{hyperref}
 
-\graphicspath{{../problem1/outputs/}{../problem2/outputs/}{../problem3/outputs/}}
+\graphicspath{{figures/}{../problem1/outputs/}{../problem2/outputs/}{../problem3/outputs/}}
 
-\linespread{1.20}
-\setlength{\parskip}{3pt}
+\linespread{1.21}
+\setlength{\parskip}{2.5pt}
+\setlength{\intextsep}{7pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{7pt plus 2pt minus 2pt}
 \setlist{nosep,leftmargin=1.8em}
 \captionsetup{font={small},labelfont=bf,skip=4pt}
 
-% 统一目录与正文一级节号风格，同时避免 SimHei 伪粗体告警
+% 统一全阿拉伯数字多级节号（1 / 1.1 / 1.1.1），避免中文数字与阿拉伯数字混排
 \ctexset{
     section = {
         format = \large\heiti,
-        name = {,、},
-        number = \chinese{section},
+        name = {,},
+        number = \arabic{section},
+        aftername = \quad,
         beforeskip = 10pt,
         afterskip = 5pt,
     },
@@ -44,7 +51,7 @@
 % 页眉页脚
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[C]{\small\kaishu 第二奈奎斯特区单发多收探地雷达的联合校准、物理增益增强与三维成像}
+\fancyhead[C]{\small\kaishu 第二奈奎斯特区单发多收探地雷达的通道校准、距离增益补偿与三维成像研究}
 \fancyfoot[C]{\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \setlength{\headheight}{14pt}
@@ -57,31 +64,31 @@
 
 \begin{document}
 
-% ==================== 第 1 页：一页独立摘要 ====================
+% ==================== 第 1 页：独立摘要页 ====================
 \thispagestyle{empty}
-{\linespread{1.16}\setlength{\parskip}{4pt}\selectfont
+{\linespread{1.22}\setlength{\parskip}{5pt}\selectfont
 \begin{center}
-    {\Large\heiti 第二奈奎斯特区单发多收探地雷达的联合校准、\\[4pt]物理增益增强与三维合成孔径成像研究}\\[6pt]
+    {\Large\heiti 第二奈奎斯特区单发多收探地雷达的通道校准、\\[4pt]距离增益补偿与三维合成孔径成像研究}\\[8pt]
 \end{center}
 
 \begin{center}
     {\normalsize\heiti 摘\quad 要}
 \end{center}
-\vspace{-2pt}
+\vspace{-1pt}
 \small
 
-针对 64 阵元（1 发 63 收）交错平面 Vivaldi 天线阵列在第二奈奎斯特区欠采样体制下的探地雷达（GPR）信号处理与成像任务，本文围绕“物理校准$\to$单点测距$\to$二维剖面成像$\to$全阵列三维定位”的递进框架构建数学模型，并在全部 110 组实测数据（880 个有效二进制文件）上完成了独立检验集盲测、多维消融与机理验证。
+针对 64 阵元（1 发 63 收）交错平面 Vivaldi 天线阵列在第二奈奎斯特区欠采样体制下的探地雷达（GPR）信号处理与成像问题，本文遵循“底层物理与数据治理$\to$通道校准与单点测距$\to$分段距离增益与二维剖面成像$\to$全阵列三维重建与目标定位”的递进框架建立数学模型，在全部 110 组实测数据（880 个有效二进制文件）上完成了样本隔离盲测、距离外推验证与跨阶段机理互证。
 
-在底层信号物理与数据预处理环节，本文依据泊松求和原理推导了第二奈奎斯特区欠采样（采样率 $f_s=4\text{ GHz}$，数字频率 $f_D\in[0.3,1.7]\text{ GHz}$ 对应射频 $f_R=f_s-f_D\in[3.7,2.3]\text{ GHz}$）的\textbf{载波相位翻转}传递因子 $\ee^{+\jj 2\pi(f_s-f_D)\tau}$，明确了解析匹配滤波相干读取须施加解调因子 $\ee^{-\jj 2\pi f_s\tau}$ 的物理准则。全量 110 组多同步包相干性核查表明，109/110 组包间相对偏离为 $0.53\%\sim 4.84\%$，程序自动告警并剔除了瞬态跳变达 $36.68\%$ 的空场 \texttt{data2} 以及 1 个 0 字节残缺文件。实测进一步发现，8 行接收板卡相对第 4 行存在跨时段慢时钟漂移，空场全记录实测跨度达 $-150.7\sim +32.5\text{ ps}$（全 110 组实验跨度 $[-150.7, +59.3]\text{ ps}$）；经早时门控逐行二区对齐后，10 组空场配准残差由 $-14.35\text{ dB}$ 降至 \textbf{$-21.48\text{ dB}$}。
+在底层信号物理与预处理环节，本文依据带通欠采样混叠原理导出第二奈奎斯特区（采样率 $f_s=4\text{ GHz}$，数字基带 $f_D\in[0.3,1.7]\text{ GHz}$ 对应辐射射频 $f_R=f_s-f_D\in[3.7,2.3]\text{ GHz}$）的\textbf{谱共轭相位翻转因子} $\ee^{+\jj 2\pi(f_s-f_D)\tau}$，明确了解析匹配滤波相干叠加须施加载波解调因子 $\ee^{-\jj 2\pi f_s\tau}$。全量同步包核查自动识别并排除了采集跳变达 $36.68\%$ 的空场 \texttt{data2} 与 1 个空文件；按行配准进一步揭示 8 块独立接收板卡存在跨时段慢时钟漂移（全实验跨度 $[-150.7,+59.3]\text{ ps}$），经早时门控逐行对齐后，10 组空场配准残差由 $-14.35\text{ dB}$ 降至 \textbf{$-21.48\text{ dB}$}。
 
-面向\textbf{问题 1}的通道校准、直射波抑制与距离估计，本文设计了两阶段中心化门控与中位数自适应 Tikhonov 逆滤波方案，标定出系统绝对零偏 $\tau_{0,\text{sys}}=99.9158\pm 0.0228\text{ ns}$，并解耦揭示 62 路非参考通道存在 RMS 达 \textbf{$1.654\text{ rad}$} 的主导常相位偏置 $\phi_{0,i}$（为非线性相位畸变的 12 倍）。在未参与标定的独立检验集上，金属板总相位 RMS 降低 12.2 倍至 $0.1127\text{ rad}$，多通道相干聚焦效率 $\eta_{\text{coh}}$ 由 $0.3245$ 提升至 \textbf{$0.9767$}，跨目标迁移至墙体检验集亦达 \textbf{$0.9241$}。直射波抑制环节定位到无正则二阶投影在短窗下的过拟合风险（晚时噪底抬升 $+4.70\text{ dB}$），确立\textbf{全时域早时窗一阶低秩 SVD（$K=1$）}为主方案（墙体 $\text{DWSR}=39.28\text{ dB}$、目标保留率 $100.13\%$、晚时噪底 $+0.01\text{ dB}$），并通过跨三场景复相关性（$0.925\sim 0.998$）证实空场远端回波源于随阵面移动的硬件/馈线级联反射。在此基础上，63 通道盲首峰二区相干镜像测距在金属板与跨目标墙体检验集上分别取得 \textbf{$0.456\text{ cm}$} 与 \textbf{$0.754\text{ cm}$} 的 RMSE（全量金属板斜率 $0.9991$，等效光速误差 $+0.09\%$），并在 40/40 组数据中定量检出 \textbf{$+29\text{ cm}$}（$17.5\%\sim 19.6\%$）与 \textbf{$+114\text{ cm}$}（$28.7\%\sim 30.0\%$）两级系统内部鬼影。
+面向\textbf{问题 1}，设计两阶段中心化门控频响辨识与中位数自适应 Wiener 逆滤波方案，标定出系统绝对零偏 $\tau_{0,\text{sys}}=99.9158\pm 0.0228\text{ ns}$，解耦发现 62 路非参考通道存在 RMS 达 \textbf{$1.654\text{ rad}$} 的主导宽带常相位偏置（约为非线性相位畸变的 12 倍）。针对早时短窗高阶子空间投影的过拟合现象，确立\textbf{全时域早时窗一阶奇异值分解（SVD, $K=1$）}为主方案（墙体直波抑制比 $\text{DWSR}=39.28\text{ dB}$，晚时噪底仅变 $+0.01\text{ dB}$），并通过跨三场景复相关性（$0.925\sim 0.998$）证实空场远端回波源于随阵面移动的硬件/馈线级联反射。在此基础上，63 通道盲首峰相干镜像测距在同域独立检验集上取得金属板 \textbf{$0.456\text{ cm}$}、跨目标墙体 \textbf{$0.754\text{ cm}$} 的 RMSE；仅用近距金属板（$48\sim 65\text{ cm}$）标定并向远距金属板（$68\sim 99\text{ cm}$）与墙体（$76\sim 121\text{ cm}$）外推盲测，RMSE 仍达 \textbf{$0.186\text{ cm}$} 与 \textbf{$0.911\text{ cm}$}。同时在全量测距样本中定量检出 $+29\text{ cm}$ 与 $+114\text{ cm}$ 两级系统内部反射鬼影。
 
-\textbf{问题 2}的双墙剖面成像中，本文按镜面扩散与穿墙衰减机理固定 $\gamma=1.00, r_{\text{cut}}=1.00\text{ m}$，在仅由 $G=1$ 初图自动提取的盲检区域上搜索 $(\beta, r_{\max})$，于网格内点收敛至全局最优点（$\beta=0.60\text{ m}^{-1}, r_{\max}=2.80\text{ m}$，综合评分 $1.62$）。与平滑死区钳制 AGC 及纯几何扩散（SEC）的同口径对照显示，共面第 4 行二维 CF-BP 取得最优 \textbf{$\text{SCR}_B=20.60\text{ dB}$}、\textbf{$\text{CNR}_B=16.83\text{ dB}$} 与远端噪底 $-24.33\text{ dB}$。无偏 BP 脊线的 WTLS+RANSAC 直线拟合还原了倾斜前墙 A（第 4 行 $12.24^\circ$，第 3 行 $13.22^\circ$，较标称 $13.20^\circ$ 差 $+0.02^\circ$）与水平后墙 B（$-0.92^\circ$），并将两墙间 $y\in[150,172]\text{ cm}$ 的三团高亮斑归因为前墙 A 的 $+114\text{ cm}$ 射频馈线平行虚像。在远离边缘绕射的左核心内区 $x\in[36,62]\text{ cm}$ 上，固定未补偿杂波分母实施干砌多孔砖至实心砖先验扫描（$\varepsilon_r\in\{2.0,\dots,4.5\}$），证实干砌无灰缝红砖等效介电常数落于 $\varepsilon_{r,\text{eff}}\approx 2.5\sim 3.0$（$\varepsilon_r=2.5$ 在内点 $(56.5,214.5)\text{ cm}$ 获 $+6.17\text{ dB}$ 真聚焦、区域均值 $+4.47\text{ dB}$，而实心砖先验 $4.5$ 过补偿退化至 $-4.13\text{ dB}$）。
+面向\textbf{问题 2}，结合延展面扩散、穿墙指数衰减与远端噪声软限幅构造分段参数化距离增益函数 $G(r)$，在仅由 $G=1$ 初图自动提取的无参考区域上寻优得 $(\beta=0.60\text{ m}^{-1},\,r_{\max}=2.80\text{ m})$（目标权重在 $\pm 30\%$ 随机扰动 2000 次下精确命中率达 $88.8\%$）。共面第 4 行二维相干因子加权后向投影（CF-BP）取得 \textbf{$\text{SCR}_B=20.60\text{ dB}$} 与 \textbf{$\text{CNR}_B=16.83\text{ dB}$}，综合表现优于滑动窗 AGC 与纯几何扩散补偿。去增益 BP 脊线的 WTLS+RANSAC 拟合还原了倾斜前墙 A（第 4 行 \textbf{$12.24^\circ$}，第 3 行 $13.22^\circ$）与水平后墙 B（\textbf{$-0.92^\circ$}），证实两墙间三团亮斑系前墙 A 沿外法向平移 $+114\text{ cm}$ 的射频馈线二次反射虚像；在避开边缘绕射的左核心内区执行 $\varepsilon_r\in[1.5,4.5]$ 连续先验扫描，验证干砌无灰缝红砖等效介电常数约为 \textbf{$\varepsilon_{r,\text{eff}}\approx 2.5$}（峰值聚焦增益 $+6.17\text{ dB}$，而实心砖先验 $4.5$ 过补偿退化至 $-4.13\text{ dB}$）。
 
-对于\textbf{问题 3}的全阵列三维成像与定位，基于 PyTorch CUDA 实现了孔径归一化三维二区 CF-BP 引擎（网格精确命中发射共面层 $z=54.5\text{ cm}$，墙体与金属场景分别耗时约 $8.8\text{ s}$ 与 $6.5\text{ s}$）。墙体场景由去增益 $|V_{\text{BP}}|/G(y)$ 脊点云拟合空间平面，前墙 A（方位角 $12.21^\circ$、竖直偏角 $1.12^\circ$）与后墙 B（方位角 $0.13^\circ$、竖直偏角 $0.90^\circ$、内点 $84.8\%$）偏角均小于 $1.2^\circ$；统一评价窗口下，3D 较 2D 带来 $\text{SCR}_A$ 增益 \textbf{$+5.79\text{ dB}$}、$\text{CNR}_B$ 提高 \textbf{$+66.6\%$}（$+4.43\text{ dB}$），而一区相位消融令沿拟合前墙窄带 $\text{SCR}_A$ 由 $40.18\text{ dB}$ 降至 $20.03\text{ dB}$。金属场景采用自由空间增益（$\beta=0, \gamma=1.50$）、无截断 3D CA-CFAR 及对称网格截断的距离无关二维分类器（自由空间 RCS 代理 $4.02\times$ 与对称上下尾比 $S_{ul}$），定位金属柱 $(29.25,146.91,47.97)\text{ cm}$（$\text{SCR}=57.37\text{ dB}$）与金属铲 $(96.41,81.89,46.46)\text{ cm}$（$\text{SCR}=44.99\text{ dB}$），剔除阴影列后背景墙竖直偏角降至 \textbf{$0.24^\circ$}；通过 $y+z$ 双轴网格外扩防堆积 $L_1$-FISTA，金属铲反演主峰 $y$ 误差收束至 $0.00\text{ cm}$，同口径高度半高宽由 $14.96\text{ cm}$ 压窄至 \textbf{$11.53\text{ cm}$}。进一步地，仅用问题 1 的 10 组金属校准板独立标定逐通道最小相位因果 $+114\text{ cm}$ 射频馈线逆滤波器（$\Delta\tau_{114}=7.595\text{ ns}$、$\max|\hat{\alpha}_i|=0.512<1$、相干度 $0.980$）。将其跨阶段迁移至未参与标定的测距与成像数据，测距鬼峰压低 $16.9\sim 17.4\text{ dB}$，二维/三维腔体虚像分别压低 $10.91 / 20.71\text{ dB}$，后墙 $\text{SCR}_B$ 分别提高 $+12.35 / +22.87\text{ dB}$ 且三维后墙竖直偏角收束至 $0.30^\circ$。
+面向\textbf{问题 3}，基于 PyTorch CUDA 实现孔径归一化三维二区 CF-BP 重建（单场景耗时 $6.5\sim 8.8\text{ s}$）。墙体场景拟合得\textbf{前墙 A（方位角 $12.21^\circ$、竖直偏角 $1.12^\circ$）}与\textbf{后墙 B（方位角 $0.13^\circ$、竖直偏角 $0.90^\circ$）}，同口径下较二维单行带来 $\text{SCR}_A$ 增益 \textbf{$+5.79\text{ dB}$}、$\text{CNR}_B$ 提升 \textbf{$+66.6\%$}。金属场景采用自由空间增益（$\beta=0,\gamma=1.50$）、三维积分图 CA-CFAR 及两项零训练距离无关物理特征（自由空间距离归一化幅值与 PSF 归一化对称高程尾比，全权重区间与 12 组随机合成场景判别率均达 $100\%$），准确定位\textbf{金属柱 $(29.25,146.91,47.97)\text{ cm}$} 与\textbf{金属铲 $(96.41,81.89,46.46)\text{ cm}$}，剔除前景遮挡列后背景墙竖直偏角收束至 \textbf{$0.24^\circ$}；经 $y+z$ 双轴外扩 $L_1$-FISTA 稀疏反演，金属铲高度半高宽由 $14.96\text{ cm}$ 压窄至 \textbf{$11.53\text{ cm}$}。进一步仅用问题 1 的 10 组金属校准板独立标定最小相位因果馈线去鬼影滤波器（$\Delta\tau_{114}=7.595\text{ ns},\,\max|\hat{\alpha}_i|=0.512<1$），零样本迁移使测距鬼峰压低 $16.9\sim 17.4\text{ dB}$、二/三维腔体虚像分别压低 \textbf{$10.91\text{ dB}$} 与 \textbf{$20.71\text{ dB}$}，完整闭环验证了全链路硬件反射机理。
 
-\vspace{5pt}
-\noindent\textbf{关键词：} 第二奈奎斯特区欠采样；单发多收阵列；通道校准；低秩奇异值分解；物理驱动远距增益；三维相干后向投影；$L_1$-FISTA 稀疏反演
+\vspace{6pt}
+\noindent\textbf{关键词：} 第二奈奎斯特区欠采样；单发多收阵列；通道校准；奇异值分解；距离增益补偿；三维相干后向投影；$L_1$-FISTA 稀疏反演
 }
 
 \clearpage
@@ -94,159 +101,192 @@
 \section{问题重述与总体建模思路}
 
 \subsection{问题背景与核心难点剖析}
-探地雷达（GPR）向探测区域发射超宽带线性调频（LFM）电磁波并采集多通道散射回波，从而实现对隐蔽介质界面和空间目标的距离估计与多维成像\upcite{daniels2004,jol2009}。本题采用 64 阵元（8 行 $\times$ 16 列交错均匀排布，1 发射 + 63 接收）平面 Vivaldi 天线阵列，系统在 $f_s=4\text{ GHz}$ 采样率下工作于\textbf{第二奈奎斯特区}：数字基带 $f_D\in[0.3,1.7]\text{ GHz}$ 对应实际辐射射频 $f_R=f_s-f_D$ 由 $3.7\text{ GHz}$ 向下扫频至 $2.3\text{ GHz}$。题目要求基于实测二进制回波依次解决通道校准、直射波抑制与单点测距（问题 1），双墙远距增益与二维剖面成像（问题 2），以及墙体与金属目标的全阵列三维成像定位（问题 3）。
+探地雷达（GPR）向探测区域辐射超宽带线性调频（LFM）电磁波并采集多通道散射回波，实现对隐蔽介质界面和空间目标的距离估计与多维成像\upcite{daniels2004,jol2009}。本题采用 64 阵元（8 行 $\times$ 16 列交错排布，1 发 63 收）平面 Vivaldi 天线阵列，系统在采样率 $f_s=4\text{ GHz}$ 下工作于\textbf{第二奈奎斯特区}：数字基带 $f_D\in[0.3,1.7]\text{ GHz}$ 对应实际空间射频 $f_R=f_s-f_D$ 由 $3.7\text{ GHz}$ 向下扫频至 $2.3\text{ GHz}$。题目要求基于实测二进制回波依次完成通道校准、直射波抑制与单点测距（问题 1），双墙远距增益设计与二维剖面成像（问题 2），以及墙体与金属目标的全阵列三维成像定位（问题 3）。
 
-结合超宽带雷达信号理论\upcite{richards2014}与实测数据特征，本赛题的核心技术难点集中在六个方面：
+结合超宽带雷达信号理论\upcite{richards2014}与实测数据特征，本赛题的核心难点集中在六个方面：
 \begin{enumerate}
-    \item \textbf{第二奈奎斯特区欠采样的相位翻转特性}：空间射频 $f_R=f_s-f_D$ 与数字频率 $f_D$ 呈镜像反演关系。若直接沿用常规第一奈奎斯特区相干叠加公式，传播时延差异将在 $f_s=4\text{ GHz}$ 载频上诱发相位反转与严重相消，使倾斜界面与三维目标发生失焦。
-    \item \textbf{多板卡时钟漂移与宽带常相位偏置}：8 行天线分别接入 8 块独立采集板卡，跨时段存在板间慢时钟漂移；各接收通道除群时延和幅频起伏外，还耦合了幅值较大的宽带常相位偏置，且强直射波及其旁瓣会掩盖近场弱回波。
-    \item \textbf{系统固有硬件与射频馈线二次反射鬼影}：阵列背面成捆蓝色同轴射频馈线及前端阻抗失配会在强目标后方产生固定时延的刚性鬼峰，在测距中易与墙体后表面混淆，在双墙成像中则易在空腔区域形成虚假亮斑。
-    \item \textbf{强穿墙衰减下的盲检增益权衡}：双墙场景中，后墙 B（尤其是前墙 A 遮挡区域）回波比前墙 A 弱逾 $30\text{ dB}$。远距增益函数需在不借助任何几何真值的前提下，兼顾后墙增强、前墙旁瓣控制与远端噪底抑制。
-    \item \textbf{有限宽干砌砖墙的绕射-穿墙双路径竞争}：前墙 A 为干砌无灰缝红砖斜墙，其阴影后方同时叠加穿墙透射波与墙缘绕射波，单峰位置离散较大，需在远离边缘绕射的内区执行无偏介电先验验证。
-    \item \textbf{单发多收（SIMO）镜面高程带与距离展宽混杂}：固定发射高度 $z_t=54.5\text{ cm}$ 使光滑竖直墙面和金属柱的镜面反射受限于高程带 $z_{\text{spec}}=(z_t+z_r)/2\in[40.5,65.0]\text{ cm}$，且高度向瑞利分辨率 $\Delta z_{\text{PSF}}(y)=\lambda_c y/L_z$ 随距离线性展宽，固定绝对高度特征难以区分不同距离目标。
+    \item \textbf{第二奈奎斯特区带通欠采样的谱共轭翻转效应}：空间射频 $f_R=f_s-f_D$ 与数字基带 $f_D$ 呈镜像反演关系。若直接沿用第一奈奎斯特区相干叠加公式，传播时延差异将在 $f_s=4\text{ GHz}$ 等效载频上引起相位反演与相消，导致倾斜界面与跨阵元三维聚焦失效。
+    \item \textbf{多接收板卡慢时钟漂移与宽带常相位偏置}：8 行天线分别接入 8 块独立采集板卡，跨采集时段存在皮秒级板间慢时钟漂移；各接收通道除群时延和幅频起伏外，还耦合了幅值显著的宽带常相位偏置，且强直射波及其旁瓣易掩盖近距弱目标回波。
+    \item \textbf{系统内部失配与射频同轴馈线二次反射鬼影}：阵面前端阻抗失配及背面成捆同轴射频馈线往返反射会在强散射体后方产生固定时延的伴随鬼峰，在测距中易与墙体后表面混淆，在双墙成像中则易在两墙空腔内形成平行虚像斑。
+    \item \textbf{强穿墙衰减下的无参考距离增益权衡}：双墙场景中，被前墙 A 遮挡的后墙 B 回波比前墙弱逾 $30\text{ dB}$。距离增益函数需在不引入几何真值先验的前提下，兼顾遮挡区后墙增强、前墙旁瓣控制与远端背景噪底稳定。
+    \item \textbf{有限宽干砌斜墙的边缘绕射与穿墙双路径竞争}：前墙 A 为有限宽干砌无灰缝红砖斜墙，其几何阴影区内同时叠加穿墙透射波与墙端绕射波，单列峰值位置离散较大，需在远离边缘绕射干扰的内部核心区验证等效介电常数。
+    \item \textbf{单发多收（SIMO）镜面高程覆盖受限与距离展宽混杂}：固定发射高度 $z_t=54.5\text{ cm}$ 使光滑竖直墙面和金属柱的镜面反射受限于高程带 $z_{\text{spec}}=(z_t+z_r)/2\in[40.5,65.0]\text{ cm}$，且竖直瑞利分辨率 $\Delta z_{\text{PSF}}(y)=\lambda_c y/L_z$ 随距离线性展宽，仅凭固定绝对高度指标难以稳健区分远近目标。
 \end{enumerate}
 
 \subsection{基本假设与符号说明}
 为保证数学建模的自洽性与物理合理性，作如下基本假设：
 \begin{itemize}
-    \item \textbf{假设 1（硬件通道时不变性）}：实验采集期间，63 路接收前端（天线、馈线、放大与滤波链路）的相对频率响应 $H_i(f_D)$ 保持时不变，不随目标类型或扫描位置改变；8 块采集板卡间的慢时钟漂移在单组记录内视为常时偏，可通过早时直射波逐行对齐消除。
-    \item \textbf{假设 2（自由空间与均质等效介质传播）}：空气中电磁波以真空光速 $c=2.99792458\times 10^8\text{ m/s}$ 直线传播；前墙 A 在 $3\text{ GHz}$ 频段可用体等效相对介电常数 $\varepsilon_{r,\text{eff}}$ 刻画穿墙附加传播时延。
-    \item \textbf{假设 3（一阶 Born 弱散射近似）}：多站合成孔径相干后向投影中，目标体素按收发双程欧氏路径 $R_{j,i}(\mathbf{v})=\|\mathbf{v}-\mathbf{p}_t^{(j)}\|_2+\|\mathbf{v}-\mathbf{p}_i^{(j)}\|_2$ 建模，忽略高阶体多次散射对主瓣峰位的扰动。
-    \item \textbf{假设 4（带内平稳背景噪声）}：扣除直射波与硬件级联尾波后，各通道剩余随机噪声在工作频带 $\mathcal{B}=[0.35,1.65]\text{ GHz}$ 内近似平稳，且不同站位间弱相关。
+    \item \textbf{假设 1（接收链路相对频响时不变性）}：实验期间，63 路接收前端（天线、馈线、放大与滤波链路）相对参照通道的频率响应 $H_i(f_D)$ 保持时不变，不随目标类别或距离改变；8 块采集板卡间的慢时钟漂移在单次驻留记录内视为常时偏，可由早时直射波逐行配准消除。
+    \item \textbf{假设 2（自由空间与体等效均质介质传播）}：空气中电磁波以真空光速 $c=2.99792458\times 10^8\text{ m/s}$ 直线传播；干砌红砖前墙 A 在 $2.3\sim 3.7\text{ GHz}$ 频段内可用体等效相对介电常数 $\varepsilon_{r,\text{eff}}$ 刻画穿墙附加传播时延。
+    \item \textbf{假设 3（一阶 Born 弱散射近似）}：多站合成孔径相干后向投影中，空间体素按收发双程几何路径 $R_{j,i}(\mathbf{v})=\|\mathbf{v}-\mathbf{p}_t^{(j)}\|_2+\|\mathbf{v}-\mathbf{p}_i^{(j)}\|_2$ 计算传播相位，高阶多次反射作为独立伴随伪影单独建模分析。
+    \item \textbf{假设 4（带内局部平稳背景噪声）}：扣除直射波及阵面固有尾波后，各通道剩余随机噪声在有效工作频带 $\mathcal{B}=[0.35,1.65]\text{ GHz}$ 内近似平稳，且不同扫描站位间弱相关。
 \end{itemize}
 
-全文核心数学符号统一汇总于表 \ref{tab:symbols}。
+全文核心数学符号定义汇总于表 \ref{tab:symbols}。
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
 \caption{本文主要数学符号与物理量定义}
 \label{tab:symbols}
 \footnotesize\setlength{\tabcolsep}{4.5pt}
-\resizebox{\textwidth}{!}{%
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{cll}
 \toprule
 符号 & 物理含义 & 数值 / 单位 \\
 \midrule
-$f_s, T_s, N_p, T_p$ & 采样率、采样间隔、单周期点数与脉冲重复周期 & $4\text{ GHz},\; 0.25\text{ ns},\; 4000,\; 1\,\mu\text{s}$ \\
-$f_D, f_R, B, \lambda_c$ & 数字频率、二区射频频率、工作带宽与中心波长 & $[0.3,1.7]\text{ GHz},\; f_s-f_D,\; 1.4\text{ GHz},\; 9.993\text{ cm}$ \\
-$\mathbf{p}_t^{(j)}, \mathbf{p}_i^{(j)}, \rho_i$ & 第 $j$ 站发射/第 $i$ 路接收坐标及收发基线距 & $\text{m}$ 或 $\text{cm}$ \\
-$\tau_{0,\text{sys}}, t_{\text{dw},i}$ & 系统绝对零偏与第 $i$ 路参考直射波到达时刻 & $99.9158\text{ ns}$ / $\text{ns}$ \\
-$\hat{H}_i(f_D), W_i(f_D), T(f_D)$ & 通道相对频响估计、自适应 Wiener 逆滤波器与带边升余弦窗 & 复数 / 复数 / $[0,1]$ \\
-$\Delta\tau_i, \bar{G}_i, \tilde{G}_i, \phi_{0,i}, \psi_i$ & 通道时延差、带内均值/中位增益比、常相偏与非线性相偏 & $\text{ps}$, 无量纲, $\text{rad}$, $\text{rad}$ \\
-$\text{NMSE}_i, \omega_i, \eta_{\text{coh}}$ & 通道校准归一化均方误差、通道质量权重与 $L_1$ 相干聚焦效率 & 无量纲 / $\sum\omega_i=1$ / $[0,1]$ \\
-$\text{DWSR}, \rho_{\text{early}}, \text{TCR}, \eta_{\text{pres}}$ & 直射波抑制比、早时残余比、目标-直波信杂比与目标保留率 & $\text{dB}$ / $\%$ / $\text{dB}$ / $\%$ \\
-$\gamma_{\text{fsp}}$ & 盲测距首峰相对判别门限（相对全局主峰） & $0.40$（无量纲） \\
-$G(r), \gamma, \beta, r_{\text{cut}}, r_{\max}, r_{\text{eff}}$ & 三元远距增益函数、物理参数与防奇异有效单程距 & 无量纲, $\text{m}^{-1}$, $\text{m}$ \\
-$V_{\text{BP}}, \text{CF}, V_{\text{CF}}, m_{\text{cov}}$ & 孔径归一化 BP 幅值、$L_2$ 相干因子、CF-BP 成像体与覆盖度掩膜 & 复数 / $[0,1]$ / 非负实数 / $[0,1]$ \\
-$\text{SCR}, \text{CNR}, \sigma_{\text{rms},0}$ & 信杂比、对比度噪声比与未补偿基线空腔杂波均方根 & $\text{dB}$ / $\text{dB}$ / 幅值 \\
-$\text{RCS}_{\text{proxy}}, S_{ul}, z_{\text{cap}}, S_{\text{total}}$ & 自由空间 RCS 代理、上下尾对称比、对称截断上界与分类综合分 & 物理代理 / 无量纲 / 无量纲 / $[0,1]$ \\
-$\Delta\tau_{114}, \hat{\alpha}_i, W_{\text{dg},i}(f_D)$ & 射频馈线二次反射时延、逐通道最小相位反射系数与因果去鬼影逆滤波器 & $7.595\text{ ns}$ / $|\hat{\alpha}_i|<1$ / 复数 \\
+$f_s,\, T_s,\, N_p,\, T_p$ & 采样率、采样间隔、单周期采样点数与脉冲重复周期 & $4\text{ GHz},\; 0.25\text{ ns},\; 4000,\; 1\,\mu\text{s}$ \\
+$f_D,\, f_R,\, B,\, \lambda_c$ & 数字基带频率、二区射频频率、有效带宽与中心波长 & $[0.3,1.7]\text{ GHz},\; f_s-f_D,\; 1.4\text{ GHz},\; 9.993\text{ cm}$ \\
+$\mathbf{p}_t^{(j)},\, \mathbf{p}_i^{(j)},\, \rho_i$ & 第 $j$ 站发射阵元、第 $i$ 路接收阵元三维坐标及收发基线距 & $\text{m}$ 或 $\text{cm}$（$i\in\{0,\dots,62\}$） \\
+$\tau_{0,\text{sys}},\, t_{\text{dw},i}$ & 系统绝对零偏与第 $i$ 路基准直射波到达时刻 & $99.9158\text{ ns}$ / $\text{ns}$ \\
+$\hat{H}_i(f_D),\, W_i(f_D),\, T(f_D)$ & 通道相对频响估计、自适应 Wiener 逆滤波器与带边升余弦窗 & 复数 / 复数 / $[0,1]$ \\
+$\Delta\tau_i,\, \tilde{G}_i,\, \phi_{0,i},\, \psi_i$ & 通道群时延差、带内中位增益比、宽带常相偏与非线性相偏 & $\text{ps}$，无量纲，$\text{rad}$，$\text{rad}$ \\
+$\omega_i,\, \eta_{\text{coh}}$ & 归一化通道质量权重与多通道幅度加权相干聚焦度 & $\sum_{i=0}^{62}\omega_i=1$ / $[0,1]$ \\
+$\text{DWSR},\, \text{TCR},\, \eta_{\text{pres}}$ & 直射波抑制比、目标-直波信杂比与相对模板法主峰幅值比 & $\text{dB}$ / $\text{dB}$ / $\%$ \\
+$G(r),\, \gamma,\, \beta,\, r_{\text{cut}},\, r_{\max}$ & 分段参数化距离增益函数及其扩散、衰减与软限幅参数 & 无量纲，无量纲，$\text{m}^{-1}$，$\text{m}$，$\text{m}$ \\
+$V_{\text{BP}},\, \text{CF},\, V_{\text{CF}},\, m_{\text{cov}}$ & 孔径归一化复 BP 体素值、相干因子、CF-BP 幅度与覆盖掩膜 & 复数 / $[0,1]$ / 非负实数 / $[0,1]$ \\
+$\text{SCR},\, \text{CNR},\, \sigma_{\text{rms},0}$ & 信杂比、对比度噪声比与未补偿基线空腔杂波均方根 & $\text{dB}$ / $\text{dB}$ / 幅值 \\
+$\text{RCS}_{\text{proxy}},\, S_{ul},\, S_{\text{total}}$ & 自由空间距离归一化散射代理、PSF 对称高程尾比与判别综合分 & 相对值 / 无量纲 / $[0,1]$ \\
+$\Delta\tau_{114},\, \hat{\alpha}_i,\, W_{\text{dg},i}(f_D)$ & 馈线二次反射时延、复反射系数与最小相位因果去鬼影滤波器 & $7.595\text{ ns}$ / $|\hat{\alpha}_i|<1$ / 复数 \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
 \subsection{端到端递进式建模框架}
-本文遵循单一数据源与上下游参数契约传递原则，构建四级串联建模架构：（1）\textbf{信号物理与数据治理模块}封装交错阵列几何坐标、实测二进制同步包解析与第二奈奎斯特区匹配滤波算子；（2）\textbf{通道校准与测距模块}在独立划分的金属板校准集上标定系统零偏、63 通道逆滤波器、质量权重与空场低秩 SVD 基底，形成下游统一复用的校准参数集合，并完成 63 通道盲测距；（3）\textbf{物理增益与二维剖面成像模块}复用上游校准参数，在隔离几何真值的盲检区域上优化远距增益参数，完成共面第 4 行二维成像、墙体直线拟合与干砌砖介电验证；（4）\textbf{三维重建与空间定位模块}直接继承上游校准集合与增益参数，借助 GPU 加速实现全阵列三维重建、空间平面拟合、金属目标定位分类及稀疏反演。
+本文遵循上下游严格参数契约传递与测试样本隔离原则，构建如图 \ref{fig:pipeline_flow} 所示的四级串联处理与跨阶段互证架构：上游仅在金属板校准集与热稳定空场上标定硬件参数集合 $\{\tau_{0,\text{sys}}, W_i, \omega_i, \mathbf{U}_{i,1}\}$ 并向下游冻结传递；问题 2 在不接触几何真值的前提下完成分段距离增益寻优、共面二维重建与穿墙介电扫描；问题 3 继承同一校准集与增益参数完成全阵列三维平面重建、三维恒虚警（CA-CFAR）目标分割、无训练物理特征判别与稀疏精修；最后通过校准集独立标定的因果去鬼影算子完成全链路硬件机理反证。
+
+\begin{figure}[!htbp]
+\centering
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[
+    node distance=0.45cm and 1.75cm,
+    stage/.style={rectangle, rounded corners=3pt, draw=black!75, line width=0.6pt, fill=blue!4, text width=3.30cm, minimum height=1.60cm, align=left, font=\scriptsize, inner sep=4.5pt},
+    ext/.style={rectangle, rounded corners=3pt, draw=teal!80!black, line width=0.65pt, dashed, fill=teal!5, text width=18.80cm, align=left, font=\scriptsize, inner sep=4.5pt},
+    arr/.style={-{Stealth[length=2.2mm,width=1.6mm]}, line width=0.65pt, draw=black!75}
+]
+\node[stage] (s1) {\textbf{1. 物理模型与数据治理}\\$\bullet$ $8\times 16$ 交错几何与右手系\\$\bullet$ 110 组同步包交集与折叠\\$\bullet$ 二区欠采样解调 $\ee^{-\jj 2\pi f_s\tau}$};
+\node[stage, right=of s1] (s2) {\textbf{2. 问题 1：校准与盲测距}\\$\bullet$ 8 板卡逐行时钟漂移对齐\\$\bullet$ 自适应 Wiener 与 $\phi_{0,i}$ 解耦\\$\bullet$ 早时 SVD($K\!=\!1$) 与盲测距};
+\node[stage, right=of s2] (s3) {\textbf{3. 问题 2：增益与二维成像}\\$\bullet$ 初图引导 $(\beta,r_{\max})$ 寻优\\$\bullet$ 第 4 行 CF-BP 与直线拟合\\$\bullet$ 核心区 $\varepsilon_r\in[1.5,4.5]$ 扫描};
+\node[stage, right=of s3] (s4) {\textbf{4. 问题 3：三维成像定位}\\$\bullet$ GPU 全阵列孔径归一化重建\\$\bullet$ 去增益三维墙面 MSAC 拟合\\$\bullet$ 3D CFAR、无参判别与 FISTA};
+
+\draw[arr] (s1) -- node[above, font=\tiny]{对齐频谱} (s2);
+\draw[arr] (s2) -- node[above, font=\tiny]{冻结传递} node[below, font=\tiny]{$\{\tau_{0,\text{sys}},W_i,\omega_i,\mathbf{U}_{i,1}\}$} (s3);
+\draw[arr] (s3) -- node[above, font=\tiny]{继承校准集} node[below, font=\tiny]{与墙体 $G(r)$} (s4);
+
+\node[ext, below=0.42cm of $(s2.south)!0.5!(s3.south)$] (s5) {\textbf{跨阶段机理闭环验证（第 5.4 节）}：仅由问题 1 的 10 组奇数金属校准板标定 $+114\text{ cm}$ 同轴射频馈线反射模型（$\Delta\tau_{114}=7.595\text{ ns},\,|\hat{\alpha}_i|<1$），构造最小相位因果逆滤波器 $W_{\text{dg},i}(f_D)$ 零样本迁移至问题 1 盲测距、问题 2 二维腔体与问题 3 三维场景，验证硬件反射机理的可逆性。};
+\draw[arr, draw=teal!80!black] (s2.south) -- (s2.south |- s5.north);
+\draw[arr, draw=teal!80!black] (s5.north -| s3.south) -- (s3.south);
+\draw[arr, draw=teal!80!black] (s5.north -| s4.south) -- (s4.south);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{端到端四级递进建模架构、上下游参数契约传递与跨阶段机理互证流程}
+\label{fig:pipeline_flow}
+\end{figure}
 
 % ==================== 第 2 节 ====================
 \section{基础物理模型与原始数据治理}
 
 \subsection{交错平面阵列几何与右手坐标系映射}
-依据题面阵列结构与实景坐标系定义，建立标准右手直角坐标系：$x$ 轴沿阵列水平平移正方向，$y$ 轴垂直阵面指向探测区（阵面位于 $y=0$ 平面，平行于 $xOz$ 平面），$z$ 轴垂直地面向上。64 副 Vivaldi 天线按 8 行 $\times$ 16 列交错排布，第 $r\in\{1,\dots,8\}$ 行、行内自左向右第 $k\in\{1,\dots,8\}$ 副天线的网格列号与高度为：
+建立如图 \ref{fig:array_scene}(a) 所示的标准右手直角坐标系：$x$ 轴沿阵列水平扫描正方向，$y$ 轴垂直阵面指向探测区域（阵面位于 $y=0$ 平面），$z$ 轴垂直地面向上。64 副 Vivaldi 天线按 8 行 $\times$ 16 列交错排布，第 $r\in\{1,\dots,8\}$ 行、行内自左向右第 $k\in\{1,\dots,8\}$ 副天线的网格列号 $c(r,k)$ 与高度 $z_r$ 为：
 \begin{equation}
     c(r,k) = \begin{cases} 2k - 1, & r\text{ 为奇数}, \\ 2k, & r\text{ 为偶数}, \end{cases}
     \qquad z_r = 75.5 - 7(r - 1)\;\text{cm}.
 \end{equation}
-发射阵元位于第 4 行第 8 列（即 $r=4, k=4$，$c_t=8, z_t=54.5\text{ cm}$），第 1 列位于平移前端（$+x$ 方向）。当第 $j$ 组测点发射阵元水平坐标为 $x_j$ 时，其余 63 路接收阵元（通道编号 $i\in\{0,\dots,62\}$）的三维坐标与收发基线距为：
+发射阵元位于第 4 行第 4 副（对应网格第 8 列 $c_t=8$、高度 $z_t=54.5\text{ cm}$），第 1 列位于平移前端（$+x$ 侧）。将除发射阵元 $(4,4)$ 外的 63 路接收阵元按行优先顺序编号为 $i\in\{0,\dots,62\}$，其显式映射关系及第 $j$ 站扫描位置（发射水平坐标 $x_j$）下的三维坐标为：
 \begin{equation}
-    \mathbf{p}_{r,k}^{(j)} = \bigl(x_j + (8 - c(r,k))\times 3.5\;\text{cm},\;\; 0,\;\; z_r\bigr), \qquad
-    \rho_i = \|\mathbf{p}_i^{(j)} - \mathbf{p}_t^{(j)}\|_2.
+    i(r,k) = 8(r-1) + (k-1) - \mathbb{I}\bigl(8(r-1)+k > 28\bigr), \qquad
+    \mathbf{p}_{r,k}^{(j)} = \bigl(x_j + (8 - c(r,k))\times 3.5\;\text{cm},\; 0,\; z_r\bigr),
+    \label{eq:array_coords}
 \end{equation}
+收发基线距记为 $\rho_i = \|\mathbf{p}_i^{(j)}-\mathbf{p}_t^{(j)}\|_2$（例如紧邻发射阵元的 $(4,3)$ 对应参照通道 $i_{\text{ref}}=26$，$\rho_{\text{ref}}=7.0\text{ cm}$）。问题 2 与问题 3 的双墙穿墙场景及金属多目标场景俯视几何关系汇总于图 \ref{fig:array_scene}(b)。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.97\textwidth]{fig0_array_scene_geometry.png}
+    \caption{64 阵元交错平面阵列排布与右手坐标系映射（左）及双墙/金属探测场景俯视几何示意图（右）}
+    \label{fig:array_scene}
+\end{figure}
 
 \subsection{实测二进制协议解析与 110 组多包相干性全量核查}
-核查全部 881 个原始采集文件发现：除金属成像目录中存在 1 个 0 字节残缺文件（对应时间戳 \texttt{2026-11-12-22-50-31} 的第 8 行文件，程序自动跳过）外，其余 880 个有效文件均按小端序封装为 $2\sim 6$ 个有效数据包（包类型标识 102），每包保留完整的 $8\times 16000$ 矩阵（涵盖 $Q=4$ 个完整发射周期，而非截断的 $12000$ 点），行列转置关系与参考脚本一致。
+核查全部 881 个原始二进制采集文件发现：除金属成像目录中存在 1 个 0 字节残缺文件（时间戳 \texttt{2026-11-12-22-50-31} 的第 8 行文件，自动跳过该残缺时刻）外，其余 880 个有效文件均按小端序封装为 $2\sim 6$ 个有效数据包（包类型标识 102），每包保留完整的 $8\times 16000$ 采样矩阵，涵盖 $Q=4$ 个完整发射周期（$N_p=4000$ 点/周期）。
 
-为保证同组 8 行数据具备统一时基，程序先按包头同步计数值取 8 行公共包交集（例如墙体测距 \texttt{data10-82cm} 自动匹配公共同步包 $[398, 399]$），对每包 $16000$ 点实施 $Q=4$ 完整周期折叠相干平均（理论信噪比提升 $+6\text{ dB}$），再监测各同步包相对包中位数的归一化 RMS 偏离度，超过 $15\%$ 时触发异常告警。全量 110 组实测数据（问题 1 测距 50 组、问题 2/3 墙体成像 33 组、问题 3 金属成像 27 组）入库核查表明：\textbf{109/110 组}多同步包相位稳定一致（偏离度 $0.53\%\sim 4.84\%$，其中墙体成像 $0.92\%\sim 2.27\%$、金属成像 $0.97\%\sim 2.54\%$），仅空场 \texttt{data2} 因采集瞬态跳变出现 \textbf{$36.68\%$} 异常偏离，被自动识别并在基准空场筛选阶段排除。
+为保证同组 8 行板卡数据具备统一同步时基，程序先按包头同步计数取 8 行公共包交集（如墙体测距 \texttt{data10-82cm} 自动匹配公共同步包 $[398,399]$），对每包 $16000$ 点执行 $Q=4$ 完整周期折叠相干平均（理论信噪比提升 $+6\text{ dB}$），再监测各同步包相对包中位数的归一化 RMS 偏离度（门限 $15\%$）。全量 110 组有效实验（问题 1 测距 50 组、问题 2/3 墙体成像 33 组、问题 3 金属成像 27 组）核查表明：\textbf{109/110 组}多同步包高度稳定（偏离度 $0.53\%\sim 4.84\%$，其中墙体成像 $0.92\%\sim 2.27\%$、金属成像 $0.97\%\sim 2.54\%$），仅空场 \texttt{data2} 因采集瞬态跳变出现 \textbf{$36.68\%$} 异常偏离，被自动识别并在构建基准空场时剔除。
 
-\subsection{第二奈奎斯特区欠采样相位翻转定理与解析匹配滤波}
-设单周期理想数字参考信号为 $s[n] = A w[n]\cos\bigl(\phi_D(nT_s)\bigr)$（$n=0,\dots,N_p-1$），其正频带离散傅里叶谱为 $S_D(f_D)$（$f_D\in[0.3,1.7]\text{ GHz}$）。实际空间辐射的是第二奈奎斯特区连续射频信号 $s_R(t) = A w_c(t)\cos\bigl(2\pi f_s t - \phi_D(t)\bigr)$，其正射频频率满足 $f_R = f_s - f_D \in [2.3,3.7]\text{ GHz}$。
+\subsection{第二奈奎斯特区带通欠采样谱共轭翻转特性与解析匹配滤波}
+设单周期数字基带参考波形为 $s[n] = A w[n]\cos\bigl(\phi_D(nT_s)\bigr)$（$n=0,\dots,N_p-1$），其正频带离散傅里叶谱为 $S_D(f_D)$（$f_D\in[0.3,1.7]\text{ GHz}$）。系统辐射的第二奈奎斯特区连续射频信号为 $s_R(t) = A w_c(t)\cos\bigl(2\pi f_s t - \phi_D(t)\bigr)$，正射频频率满足 $f_R = f_s - f_D \in [2.3,3.7]\text{ GHz}$。
 
-当连续射频信号经传播时延 $\tau$ 返回接收端并以 $f_s$ 欠采样时，第 $l$ 条路径回波 $s_R(t-\tau)$ 的正射频谱经历相移 $\ee^{-\jj 2\pi f_R \tau}$。经 $f_s$ 采样混叠至数字基带 $f_D = f_s - f_R$ 后，依据实信号共轭对称性，原负射频谱 $-f_R$ 经 $+f_s$ 平移落入正数字频带 $+f_D$，从而在数字正频域引入\textbf{相位翻转}的传递因子：
+当连续射频回波经双程传播时延 $\tau$ 返回接收端并以 $f_s=4\text{ GHz}$ 带通欠采样时，第 $l$ 条散射路径 $s_R(t-\tau)$ 的正射频谱经历相移 $\ee^{-\jj 2\pi f_R\tau}$。由采样混叠的泊松求和关系及实信号频谱共轭对称性，原负射频分量 $-f_R$ 经 $+f_s$ 周期延拓落入正数字基带 $+f_D = f_s - f_R$，从而在正数字频域引入\textbf{谱共轭相位翻转}传递因子：
 \begin{equation}
-    H_{\text{2nd-Nyq}}(f_D;\tau) = \ee^{+\jj 2\pi (f_s - f_D)\tau} = \ee^{+\jj 2\pi f_s \tau}\cdot \ee^{-\jj 2\pi f_D \tau}, \qquad 0 < f_D < \frac{f_s}{2}.
+    H_{\text{2nd}}(f_D;\tau) = \ee^{+\jj 2\pi (f_s - f_D)\tau} = \ee^{+\jj 2\pi f_s \tau}\cdot \ee^{-\jj 2\pi f_D \tau}, \qquad 0 < f_D < \frac{f_s}{2},
     \label{eq:2nd_nyq_tf}
 \end{equation}
-为保持实值时域序列的共轭对称性，离散算子在直流频点 $f_D=0$ 与奈奎斯特频点 $f_D=f_s/2$ 处取实因子 $1$。由此，第 $i$ 路接收通道的正频域观测模型写为：
+在直流 $f_D=0$ 与奈奎斯特频点 $f_D=f_s/2$ 处取实数值 $1$ 以严格保持时域实值对称性。由此，第 $i$ 路接收通道的正频域观测模型为：
 \begin{equation}
     Y_i(f_D) = S_D(f_D) H_{\text{hw},i}(f_D) \sum_l \alpha_{i,l} \ee^{+\jj 2\pi (f_s - f_D)\tau_{i,l}} + V_i(f_D).
+    \label{eq:obs_model}
 \end{equation}
-在工作频带 $\mathcal{B}=[0.35,1.65]\text{ GHz}$ 内做频域匹配滤波\upcite{richards2014}并执行 $M$ 倍零填充逆变换，得到高分辨复解析匹配滤波波形 $\tilde{y}_i^{\text{MF}}(t) = \mathcal{F}^{-1}\!\bigl[2 Y_i(f_D) S_D^*(f_D)\,\mathbb{I}_{\mathcal{B}}(f_D)\bigr]$。代入式 (\ref{eq:2nd_nyq_tf}) 可见，在真实目标时延 $\tau$ 处，解析包络携带残余二区载波相位 $\ee^{+\jj 2\pi f_s\tau}$。因此，测距聚焦与多站合成孔径相干叠加均须施加\textbf{二区载波解调}：
+在有效频带 $\mathcal{B}=[0.35,1.65]\text{ GHz}$ 内构造频域匹配滤波\upcite{richards2014}并执行零填充逆变换，得高时间分辨率复解析脉压波形 $\tilde{y}_i^{\text{MF}}(t) = \mathcal{F}^{-1}\!\bigl[2 Y_i(f_D) S_D^*(f_D)\,\mathbb{I}_{\mathcal{B}}(f_D)\bigr]$。结合式 (\ref{eq:2nd_nyq_tf}) 可知，$\tilde{y}_i^{\text{MF}}(\tau)$ 在真实时延 $\tau$ 处携带残余二区载波相位项 $\ee^{+\jj 2\pi f_s\tau}$。因此，多通道测距聚焦与合成孔径相干后向投影均须执行\textbf{二区载波相位解调}：
 \begin{equation}
     z_i(\tau) = \tilde{y}_i^{\text{MF}}(\tau)\,\ee^{-\jj 2\pi f_s \tau}.
     \label{eq:2nd_nyq_demod}
 \end{equation}
-单点合成测试显示，式 (\ref{eq:2nd_nyq_demod}) 的相位恢复误差低于 $5\times 10^{-3}\text{ rad}$；若省略 $\ee^{-\jj 2\pi f_s\tau}$（退化为常规一区相干叠加），将在倾斜墙体重建与跨阵元聚焦中导致明显相消失焦。
+合成点目标验证表明，式 (\ref{eq:2nd_nyq_demod}) 的相位恢复误差低于 $5\times 10^{-3}\text{ rad}$；若省略 $\ee^{-\jj 2\pi f_s\tau}$（退化为常规一区相干叠加），跨通道微小时延差将在 $4\text{ GHz}$ 载频上诱发严重相消。
 
 % ==================== 第 3 节 ====================
 \section{问题 1：通道校准、直射波抑制与高精度测距}
 
 \subsection{空场基准优选与跨行板卡时钟漂移校正}
-对附件 2 中 10 组空场数据（\texttt{data1}--\texttt{data10}）执行两两二区相干全局配准，计算其余 9 组的相对归一化残差均值。结果表明，\texttt{data8} 的全阵列二区全局对齐残差最低（$-14.35\text{ dB}$，近发通道 $-14.77\text{ dB}$），显著优于一区相干对齐（$-9.85\text{ dB}$）与包络群延时对齐（$-3.20\text{ dB}$），直接从实测数据验证了二区相位翻转模型。按统一残差阈值 $\le -12.0\text{ dB}$ 自动筛选出热稳定平台期内的 6 组空场记录 \texttt{data5}--\texttt{data10} 构建基准模板与 SVD 基底，排除了采集初期存在时钟偏移与包间跳变的 \texttt{data1}--\texttt{data4}（含异常 \texttt{data2}）。
+对附件 2 中 10 组空场数据（\texttt{data1}--\texttt{data10}）执行两两二区相干全局配准，计算其余 9 组的平均归一化残差。如图 \ref{fig:p1_empty} 中图所示，\texttt{data8} 的全阵列二区全局对齐残差最低（$-14.35\text{ dB}$），显著优于一区相干对齐（$-9.85\text{ dB}$）与包络群延时对齐（$-3.20\text{ dB}$），直接由实测数据印证了式 (\ref{eq:2nd_nyq_tf}) 的二区相位关系。按残差阈值 $\le -12.0\text{ dB}$ 自动筛选出进入热稳定平台期的 6 组记录 \texttt{data5}--\texttt{data10} 构建空场模板与低秩基底，排除开机初期存在时钟漂移与跳变的 \texttt{data1}--\texttt{data4}。
 
-按行拆解配准残差后发现，8 行天线所接的 8 块独立接收板卡存在跨时段慢时钟漂移：空场 10 组全记录中各行相对第 4 行的时延漂移实测为 $-150.7\sim +32.5\text{ ps}$（\texttt{data2} 第 7 行触及 $-150.74\text{ ps}$，如图 \ref{fig:p1_empty} 右子图所示；热稳定段 \texttt{data5}--\texttt{data10} 收束至 $[-21.8, +18.2]\text{ ps}$），全 110 组实验跨时段综合范围为 $[-150.7, +59.3]\text{ ps}$（其中 33 组墙体连续成像期间单行抖动仅 $0.4\sim 1.8\text{ ps}$）。为此，本文先对基准记录 \texttt{data8} 施加保实对称性的规范循环频移 $719.7188\text{ ns}$，将参考直射波锚定于 $t_{\text{dw,ref}}=100.000\text{ ns}$ 安全区以消除 $\bmod\,T_p$ 卷绕；再采用\textbf{匹配滤波域早时门控二区逐行微调对齐}，在每行近发直射波窗内独立求解行时偏 $\delta t_r$，将 10 组空场全阵列配准残差由 $-14.35\text{ dB}$ 进一步压低至 \textbf{$-21.48\text{ dB}$}（图 \ref{fig:p1_empty}）。
+按行拆解配准残差进一步发现，8 行天线所接的 8 块独立采集板卡存在跨时段慢时钟漂移：空场 10 组记录中各行相对第 4 行的时偏跨度为 $-150.7\sim +32.5\text{ ps}$（图 \ref{fig:p1_empty} 右图，热稳定段收束至 $[-21.8,+18.2]\text{ ps}$），全 110 组实验跨时段范围为 $[-150.7,+59.3]\text{ ps}$（33 组连续墙体扫描期间单行抖动仅 $0.4\sim 1.8\text{ ps}$）。因原始采集触发时刻相对周期 LFM 起点任意，本文先对基准记录 \texttt{data8} 施加保实对称循环时移 $719.7188\text{ ns}$，将参照通道直射波锚定于 $t_{\text{dw,ref}}=100.000\text{ ns}$ 以避免周期边界卷绕；再采用\textbf{匹配滤波域早时门控逐行二区微调}独立估计各行时偏 $\delta t_r$，将 10 组空场全阵列配准残差由 $-14.35\text{ dB}$ 压低至 \textbf{$-21.48\text{ dB}$}。
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.96\textwidth]{fig1_1_empty_alignment_ablation.png}
-    \caption{空场配准方法消融对比与 8 行独立接收板卡跨时段慢时钟漂移特性}
+    \includegraphics[width=0.97\textwidth]{fig1_1_empty_alignment_ablation.png}
+    \caption{空场配准方法消融对比与 8 块独立接收板卡跨时段慢时钟漂移特性}
     \label{fig:p1_empty}
 \end{figure}
 
-\subsection{问题 1.1：两阶段中心化门控通道校准与独立 OOS 盲测}
-将 20 组金属板（$48\sim 99\text{ cm}$）与 20 组墙体（$42\sim 121\text{ cm}$）测距数据均按真实距离升序作偶奇交错分层划分，各得 10 组校准集与 10 组独立检验集，确保标定与评估样本完全隔离。
+\subsection{问题 1.1：两阶段中心化门控通道校准与泛化盲测}
+为客观评估校准效果，首先将 20 组金属板（$48\sim 99\text{ cm}$）与 20 组墙体（$42\sim 121\text{ cm}$）测距数据按真实距离升序作偶奇交错分层划分，各得 10 组校准集与 10 组同域盲测检验集；并在第 3.4 节进一步增设“近距标定$\to$远距外推”盲测实验，双重检验内插与外推泛化能力。
 
 \subsubsection{系统绝对零偏 \texorpdfstring{$\tau_{0,\text{sys}}$}{tau0,sys} 与两阶段通道频响辨识}
-选取紧邻发射阵元的第 4 行第 3 副天线作为参照通道 $i_{\text{ref}}=(4,3)$（通道号 26，$\rho_{\text{ref}}=7.0\text{ cm}$）。由镜像反射几何，距离为 $d_m$ 的平行反射面到第 $i$ 路接收阵元的双程路径与理论到达时刻为：
+以紧邻发射阵元的第 4 行第 3 副天线作为参照通道 $i_{\text{ref}}=26$（$\rho_{\text{ref}}=7.0\text{ cm}$）。由平面镜像几何，距离为 $d_m$ 的反射面到第 $i$ 路接收阵元的双程路径与理论到达时刻为：
 \begin{equation}
     R_i(d_m) = \sqrt{\rho_i^2 + 4 d_m^2}, \qquad \tau_i(d_m) = \tau_{0,\text{sys}} + \frac{R_i(d_m)}{c}.
     \label{eq:mirror_tof}
 \end{equation}
-在 10 组金属板校准集上扣除空场基准后，采用两阶段中心化门控辨识相对频响 $\hat{H}_i(f_D)$：Pass 1 在 $\tau_i(d_m)$ 处施加宽平顶 Tukey 窗（$\pm 1.4\text{ ns}$ 平顶、滚降至 $\pm 2.8\text{ ns}$）估计无收缩初值 $\Delta\tau_i^{(1)}$；Pass 2 将 $\pm 2.2\text{ ns}$ 汉宁窗中心移至 $\tau_i(d_m)+\Delta\tau_i^{(1)}$（按 $\bmod\,T_p$ 计算循环时差），记第 $m$ 组门控频谱为 $\tilde{E}_{i,m}(f_D)$，并以二区几何预测谱 $\tilde{E}_{i,m}^{\text{pred}}(f_D)=\tilde{E}_{i_{\text{ref}},m}(f_D)\cdot\frac{R_{\text{ref}}(d_m)}{R_i(d_m)}\ee^{+\jj 2\pi(f_s-f_D)(R_i(d_m)-R_{\text{ref}}(d_m))/c}$ 执行跨样本 MMSE 融合求得 $\hat{H}_i(f_D)$。最终经 63 通道相干聚焦精修得到系统绝对零偏：
-\begin{equation}
-    \tau_{0,\text{sys}} = 99.9158 \pm 0.0228\;\text{ns} \quad (\text{相对 } t_{\text{dw,ref}}=100.000\text{ ns 偏置 } -0.0842\text{ ns}).
-\end{equation}
+在 10 组奇数金属板校准集上扣除空场基准后，执行两阶段时域中心化门控频响辨识：第一阶段在 $\tau_i(d_m)$ 处施加宽平顶 Tukey 窗（$\pm 1.4\text{ ns}$ 平顶、滚降至 $\pm 2.8\text{ ns}$）估计初始群时延差 $\Delta\tau_i^{(1)}$；第二阶段将 $\pm 2.2\text{ ns}$ 汉宁窗中心移至 $\tau_i(d_m)+\Delta\tau_i^{(1)}$ 截取主回波谱 $\tilde{E}_{i,m}(f_D)$，并以二区几何预测谱 $\tilde{E}_{i,m}^{\text{pred}}(f_D)=\tilde{E}_{i_{\text{ref}},m}(f_D)\frac{R_{\text{ref}}(d_m)}{R_i(d_m)}\allowbreak\ee^{+\jj 2\pi(f_s-f_D)(R_i(d_m)-R_{\text{ref}}(d_m))/c}$ 做跨样本最小均方误差融合求得相对频响 $\hat{H}_i(f_D)$。固定真空光速 $c$ 经 63 通道联合聚焦精修，标定出系统绝对零偏 $\tau_{0,\text{sys}} = 99.9158 \pm 0.0228\text{ ns}$（相对 $t_{\text{dw,ref}}=100.000\text{ ns}$ 偏置 $-0.0842\text{ ns}$；图 \ref{fig:p1_tau0_wiener} 左图同时给出了单通道自由斜率回归对照 $R^2=0.9873$）。
 
-\subsubsection{带内四参数解耦与中位数自适应 Wiener 逆滤波}
-在工作频带 $\mathcal{B}=[0.35,1.65]\text{ GHz}$ 内，将复相对传递函数分解为四项物理分量：
+\subsubsection{带内四参数物理分解与中位数自适应 Wiener 逆滤波}
+在工作频带 $\mathcal{B}=[0.35,1.65]\text{ GHz}$ 内，将各通道相对频响分解为四项物理分量：
 \begin{equation}
-    \hat{H}_i(f_D) = G_i(f_D)\,\exp\!\Bigl(\jj\bigl[2\pi(f_s - f_D)\Delta\tau_i + \phi_{0,i} + \psi_i(f_D)\bigr]\Bigr).
+    \hat{H}_i(f_D) = G_i(f_D)\,\exp\!\Bigl(\jj\bigl[2\pi(f_s - f_D)\Delta\tau_i + \phi_{0,i} + \psi_i(f_D)\bigr]\Bigr),
     \label{eq:h_decomp}
 \end{equation}
-其中 $\Delta\tau_i$ 为线性群时延差，由相位斜率加权线性回归估计；$\phi_{0,i}$ 为扣除线性时延后的\textbf{常相位偏置}；$\psi_i(f_D)$ 为带内非线性剩余相位畸变。实测统计显示，62 路非参考通道的 $|\phi_{0,i}|$ 中位数为 $1.301\text{ rad}$、\textbf{RMS 达 $1.654\text{ rad}$}（第 1 行均值 $2.486\text{ rad}$、第 7 行均值 $2.368\text{ rad}$，最大 $2.990\text{ rad}$），约为非线性畸变 $\psi_{i,\text{rms}}$（均值 $0.133\text{ rad}$）的 12 倍。该常相偏源于宽带 Vivaldi 天线与模拟链路的群延时/相延时色散及跨板参考相偏，也是校准前通道间总相位离散度达 $1.37\sim 1.74\text{ rad}$ 的主要原因。
+其中 $\Delta\tau_i$ 为线性群时延差，$\phi_{0,i}$ 为扣除线性时延后的\textbf{宽带常相位偏置}，$\psi_i(f_D)$ 为非线性剩余相位畸变。实测统计表明，62 路非参考通道的 $|\phi_{0,i}|$ 中位数为 $1.301\text{ rad}$、\textbf{RMS 达 $1.654\text{ rad}$}（最大 $2.990\text{ rad}$），约为非线性相位畸变 $\psi_{i,\text{rms}}$（均值 $0.133\text{ rad}$）的 12 倍。该常相偏源于宽带 Vivaldi 天线及模拟前端的群延时/相延时色散与跨板参考相偏，是未校准阵列跨通道相位失配的主导因素。
 
-定义第 $i$ 路通道在 10 组校准样本上的经验归一化均方误差 $\text{NMSE}_i$ 及带内幅值中位数 $\tilde{G}_i=\operatorname{median}_{f_D\in\mathcal{B}}|\hat{H}_i(f_D)|$（与热力图展示的带内均值 $\bar{G}_i$ 区分，例如最弱通道 Row 8 $k=7$ 均值 $\bar{G}_i=0.419$ 而中位数 $\tilde{G}_i=0.321$），构造自适应正则化 Wiener 逆滤波器 $W_i(f_D)$ 与归一化通道质量权重 $\omega_i$：
-\begin{align}
-    \text{NMSE}_i &= \frac{\sum_{m=1}^{10}\sum_{f_D\in\mathcal{B}}\bigl|\tilde{E}_{i,m}(f_D) - \hat{H}_i(f_D)\tilde{E}_{i,m}^{\text{pred}}(f_D)\bigr|^2}{\sum_{m=1}^{10}\sum_{f_D\in\mathcal{B}}|\tilde{E}_{i,m}(f_D)|^2}, \qquad
-    \omega_i = \frac{\tilde{G}_i / \sqrt{1 + 4\,\text{NMSE}_i}}{\sum_{l=0}^{62} \tilde{G}_l / \sqrt{1 + 4\,\text{NMSE}_l}}, \label{eq:nmse_weight} \\
-    W_i(f_D) &= T(f_D)(1+\lambda_{\text{ref}})\frac{\hat{H}_i^*(f_D)}{|\hat{H}_i(f_D)|^2 + \lambda_i}, \qquad
-    \lambda_i = \max\!\bigl(0.02\tilde{G}_{\text{ref}}^2 + 0.03\tilde{G}_i^2,\; 0.5\,\text{NMSE}_i \tilde{G}_i^2\bigr). \label{eq:wiener}
-\end{align}
-其中参照通道满足 $\tilde{G}_{\text{ref}}=\tilde{G}_{i_{\text{ref}}}=1$、$\lambda_{\text{ref}}=\lambda_{i_{\text{ref}}}=0.05$，$T(f_D)$ 为带边 $50\text{ MHz}$（$[0.35,0.40]\text{ GHz}$ 与 $[1.60,1.65]\text{ GHz}$）升余弦渐变窗。如图 \ref{fig:p1_tau0_wiener} 所示，参照通道回归拟合度达 $R^2=0.98732$，而自适应正则项将极弱通道（Row 8 $k=7$）在内的全阵列逆滤波幅值平稳限制在 $\max|W_i(f_D)| = 3.2275 \le 3.23$，避免了带边噪声放大。各行汇总及典型极值通道校准参数列于表 \ref{tab:p1_ch_summary}（全部 63 路通道完整参数清单见附录 A）。
+记第 $i$ 路通道在 10 组校准板上的经验归一化拟合残差为 $\text{NMSE}_i = \bigl(\sum_{m,f_D}|\tilde{E}_{i,m}-\hat{H}_i\tilde{E}_{i,m}^{\text{pred}}|^2\bigr)\allowbreak\big/\bigl(\sum_{m,f_D}|\tilde{E}_{i,m}|^2\bigr)$，带内幅值中位数为 $\tilde{G}_i=\operatorname{median}_{f_D\in\mathcal{B}}|\hat{H}_i(f_D)|$，构造自适应正则化 Wiener 逆滤波器 $W_i(f_D)$ 与归一化通道质量权重 $\omega_i$：
+\begin{equation}
+    W_i(f_D) = T(f_D)(1+\lambda_{\text{ref}})\frac{\hat{H}_i^*(f_D)}{|\hat{H}_i(f_D)|^2 + \lambda_i}, \qquad
+    \omega_i = \frac{\tilde{G}_i / \sqrt{1 + 4\,\text{NMSE}_i}}{\sum_{l=0}^{62} \tilde{G}_l / \sqrt{1 + 4\,\text{NMSE}_l}},
+    \label{eq:wiener}
+\end{equation}
+其中正则项取 $\lambda_i = \max(0.02\tilde{G}_{\text{ref}}^2 + 0.03\tilde{G}_i^2,\; 0.5\,\text{NMSE}_i \tilde{G}_i^2)$（参照通道 $\tilde{G}_{\text{ref}}=1,\lambda_{\text{ref}}=0.05$），$T(f_D)$ 为带边 $50\text{ MHz}$（$[0.35,0.40]$ 与 $[1.60,1.65]\text{ GHz}$）升余弦平滑窗。如图 \ref{fig:p1_tau0_wiener} 右图所示，中位数正则项将最弱边缘通道（Row 8 $k=7$，$\tilde{G}_i=0.321$）在内的逆滤波增益平稳约束在 $\max|W_i(f_D)| = 3.228$ 以内，抑制了带边噪声放大。按行统计及典型极值通道参数汇总于表 \ref{tab:p1_ch_summary}（全部 63 路完整参数表将于终稿附录给出）。
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.96\textwidth]{fig1_3_tau0_regression_and_wiener.png}
-    \caption{参考通道系统绝对零偏 $\tau_{0,\text{sys}}$ 标定回归（左）与典型通道自适应正则化 Wiener 逆滤波幅频响应（右）}
+    \includegraphics[width=0.95\textwidth]{fig1_3_tau0_regression_and_wiener.png}
+    \caption{参照通道系统绝对零偏 $\tau_{0,\text{sys}}$ 标定回归（左）与典型通道自适应 Wiener 逆滤波幅频响应（右）}
     \label{fig:p1_tau0_wiener}
 \end{figure}
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{问题 1.1 按行统计与典型极值接收通道校准参数汇总（全 63 路明细见附录 A）}
+\caption{问题 1.1 按行统计与典型极值接收通道校准参数汇总}
 \label{tab:p1_ch_summary}
-\footnotesize\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
+\footnotesize\setlength{\tabcolsep}{4.2pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{lcccccc}
 \toprule
 行统计 / 典型通道 & 时延差 $\Delta\tau_i$ (ps) & 增益均值 $\bar{G}_i$ / 中位 $\tilde{G}_i$ & $|\phi_{0,i}|$ 或 $\phi_{0,i}$ (rad) & $\psi_{i,\text{rms}}$ (rad) & $\max|W_i|$ & 权重和 / $\omega_i$ \\
@@ -260,178 +300,169 @@ $\Delta\tau_{114}, \hat{\alpha}_i, W_{\text{dg},i}(f_D)$ & 射频馈线二次反
 第 7 行 (8 路) & $[+36.6,\,+98.5]$ & $0.970$ / $0.895$ & $2.368$ & $0.136$ & $1.333$ & $0.1356$ \\
 第 8 行 (8 路) & $[+142.7,\,+280.3]$ & $0.596$ / $0.488$ & $0.807$ & $0.173$ & $3.228$ & $0.0733$ \\
 \midrule
-Row 4, $k=3$（参照） & $+0.00$ & $1.000$ / $1.000$ & $+0.000$ & $0.000$ & $1.000$ & $0.0224$ \\
+Row 4, $k=3$（参照 $i=26$） & $+0.00$ & $1.000$ / $1.000$ & $+0.000$ & $0.000$ & $1.000$ & $0.0224$ \\
 Row 4, $k=7$（低增益） & $+4.97$ & $0.685$ / $0.645$ & $+0.928$ & $0.082$ & $1.597$ & $0.0122$ \\
 Row 5, $k=7$（最大 $|\phi_0|$） & $-113.05$ & $0.874$ / $0.881$ & $+2.990$ & $0.181$ & $1.374$ & $0.0158$ \\
 Row 8, $k=1$（最大 $|\Delta\tau|$） & $+280.31$ & $0.799$ / $0.640$ & $-2.110$ & $0.212$ & $2.103$ & $0.0123$ \\
-Row 8, $k=7$（最弱 / 最大 $|W_i|$） & $+230.33$ & $0.419$ / $0.321$ & $-0.745$ & $0.224$ & $3.228$ & $0.0059$ \\
+Row 8, $k=7$（最弱 / 限幅） & $+230.33$ & $0.419$ / $0.321$ & $-0.745$ & $0.224$ & $3.228$ & $0.0059$ \\
 \bottomrule
 \multicolumn{7}{l}{\scriptsize 注：按行统计中 $|\phi_{0,i}|$ 与 $\psi_{i,\text{rms}}$ 均为行内非参考通道均值（$^*$第 4 行按 6 路非参考通道统计）；典型通道行直接列出带符号 $\phi_{0,i}$。}
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-\subsubsection{独立检验集（Out-of-Sample）校准效果评估}
-为避免以 $\hat{H}_i\cdot W_i$ 开展样本内代数自检，本文在完全未参与标定的 10 组金属板检验集与 10 组墙体检验集（跨目标）上重新估计平带 $[0.45,1.55]\text{ GHz}$ 内的实测相对响应，并以线性 $L_1$ 幅度加权\textbf{多通道相干聚焦效率} $\eta_{\text{coh}}$ 衡量各通道在理论到达时刻 $\tau_i(d_m)$ 处的复回波 $c_i=z_i(\tau_i(d_m))$ 的相干对齐程度（与后文成像中的平方 $L_2$ 相干因子 $\text{CF}$ 相区分）：
-\begin{equation}
-    \eta_{\text{coh}} = \frac{\left|\sum_{i=0}^{62} \omega_i c_i\right|}{\sum_{i=0}^{62} \omega_i |c_i|} \in [0, 1].
-    \label{eq:eta_coh}
-\end{equation}
-独立盲测结果见表 \ref{tab:p1_oos} 与图 \ref{fig:p1_cal}：校准后金属板检验集总相位 RMS 降低 12.2 倍至 $0.1127\text{ rad}$，$\eta_{\text{coh}}$ 由 $0.3245$ 提高至 $0.9767$；直接迁移至墙体检验集，$\eta_{\text{coh}}$ 亦达到 $0.9241$，且金属板与墙体独立辨识的通道增益相关系数达 $0.8896$，表明各通道频响差异属雷达前端固有特性。
+\subsubsection{样本外盲测评估与无真值相干度检验}
+在未参与标定的 10 组金属板检验集与 10 组跨目标墙体检验集上，重新估计平带 $[0.45,1.55]\text{ GHz}$ 实测响应，定义幅度加权多通道相干聚焦度 $\eta_{\text{coh}} = \bigl|\sum_{i=0}^{62}\omega_i c_i\bigr|\allowbreak\big/\sum_{i=0}^{62}\omega_i|c_i| \in [0,1]$（其中 $c_i=z_i(\tau_i(d))$）。考虑到在已知距离 $d_m$ 处计算 $\eta_{\text{coh}}$ 共享了镜像几何模型，本文同时统计\textbf{在盲测估计峰值 $\hat{d}$ 处（完全不输入真值 $d_m$）}的实测相干度，并以第 3.4 节盲测距误差作为外部独立判据。结果见表 \ref{tab:p1_oos} 与图 \ref{fig:p1_cal}：金属板检验集总相位 RMS 降低 $12.2$ 倍至 $0.1127\text{ rad}$，真值处与盲峰处 $\eta_{\text{coh}}$ 均达 $0.9767$；直接迁移至墙体检验集，真值处与盲峰处 $\eta_{\text{coh}}$ 分别达 $0.9241$ 与 $0.9238$，且两类目标独立辨识的通道增益相关系数达 $0.8896$，证实频响差异源于雷达硬件前端本身。
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{独立检验集（Out-of-Sample）通道校准前后定量对比（平带 $[0.45,1.55]\text{ GHz}$）}
+\caption{样本外独立检验集（OOS）通道校准前后定量对比（平带 $[0.45,1.55]\text{ GHz}$）}
 \label{tab:p1_oos}
-\footnotesize\setlength{\tabcolsep}{5pt}
-\resizebox{\textwidth}{!}{%
+\footnotesize\setlength{\tabcolsep}{4.8pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{llccc}
 \toprule
-独立评估检验集 & 评价指标 & 校准前 (Raw OOS) & 校准后 (Cal OOS) & 改善效果 \\
+独立评估检验集 & 评价指标 & 校准前 (Raw OOS) & 校准后 (Cal OOS) & 改善幅度 \\
 \midrule
 \multirow{5}{*}{金属板检验集 ($n=10$)} & 63 通道带内增益标准差 & $0.2336$ & $\mathbf{0.1126}$ & 降低 $51.8\%$ \\
  & 带内总相对相位 RMS ($\text{rad}$) & $1.3706$ & $\mathbf{0.1127}$ & 降低 $12.2\times$ \\
  & 非线性剩余相位 RMS ($\text{rad}$) & $0.0989$ & $\mathbf{0.0652}$ & 降低 $34.0\%$ \\
  & 通道时延差 RMS ($\text{ps}$) & $105.42$ & $\mathbf{41.10}$ & 降低 $61.0\%$ \\
- & 多通道相干聚焦效率 ($\eta_{\text{coh}}$) & $0.3245$ & $\mathbf{0.9767}$ & 提高 $3.01\times$ \\
+ & 多通道相干聚焦度 $\eta_{\text{coh}}$（真值 $d_m$ / 盲峰 $\hat{d}$） & $0.3245$ & $\mathbf{0.9767}$ / $\mathbf{0.9767}$ & 提高 $3.01\times$ \\
 \midrule
 \multirow{3}{*}{墙体检验集 ($n=10$, 跨目标)} & 63 通道带内增益标准差 & $0.2251$ & $\mathbf{0.1612}$ & 降低 $28.4\%$ \\
  & 带内总相对相位 RMS ($\text{rad}$) & $1.5039$ & $\mathbf{0.3558}$ & 降低 $4.23\times$ \\
- & 多通道相干聚焦效率 ($\eta_{\text{coh}}$) & $0.3457$ & $\mathbf{0.9241}$ & 提高 $2.67\times$ \\
+ & 多通道相干聚焦度 $\eta_{\text{coh}}$（真值 $d_m$ / 盲峰 $\hat{d}$） & $0.3457$ & $\mathbf{0.9241}$ / $\mathbf{0.9238}$ & 提高 $2.67\times$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
     \centering
     \includegraphics[width=0.98\textwidth]{fig1_2_calibration_heatmaps_and_channels.png}
-    \caption{63 通道四联校准参数热力图（含主导常相偏 $\phi_{0,i}$）与检验集实测 OOS 响应及脉冲波形对比（灰底标示 $50\text{ MHz}$ 升余弦过渡带）}
+    \caption{63 通道四参数空间分布热力图（上排）与独立检验集实测频响及几何对齐脉压实部波形对比（下排）}
     \label{fig:p1_cal}
 \end{figure}
 
-\subsection{问题 1.2：全时域早时窗 SVD \texorpdfstring{$K=1$}{K=1} 直射波抑制与硬件尾波归因}
-完成通道校准后，直射波能量仍远高于目标回波（墙体原始目标-直波信杂比 $\text{TCR}=-16.20\text{ dB}$）。空场模板直接相减（方案 A）难以吸收采集期间直射波的幅度微漂。借鉴子空间杂波抑制思路\upcite{tivive2015}，本文在匹配滤波域对 6 组热稳定空场记录 $\mathbf{D}_i\in\mathbb{C}^{N_p\times 6}$ 做奇异值分解 $\mathbf{D}_i = \mathbf{U}_i\bm{\Sigma}_i\mathbf{V}_i^{\mathrm{H}}$，构造早于最近 $35\text{ cm}$ 目标到达前 $1.0\text{ ns}$ 的早时门控窗 $\Omega_{\text{dw},i}$（参照通道为 $[98.90,100.95]\text{ ns}$）并在窗内最小二乘求解投影系数：
-\begin{align}
-    \Omega_{\text{dw},i} &= \bigl[t_{\text{dw},i}-1.1\text{ ns},\;\min\bigl(t_{\text{dw},i}+0.95\text{ ns},\;\tau_i(0.35\text{ m})-1.0\text{ ns}\bigr)\bigr], \label{eq:dw_win} \\
-    \hat{\mathbf{c}}_i &= \arg\min_{\mathbf{c}}\bigl\|\mathbf{y}_i(\Omega_{\text{dw},i}) - \mathbf{U}_{i,1:K}(\Omega_{\text{dw},i})\mathbf{c}\bigr\|_2^2, \label{eq:dw_ls}
-\end{align}
-随后在全时域扣除 $\mathbf{U}_{i,1:K}\hat{\mathbf{c}}_i$。
+\subsection{问题 1.2：全时域早时窗一阶 SVD 直射波抑制与硬件尾波归因}
+通道校准后，直射波能量仍显著强于目标回波（墙体原始目标-直波信杂比 $\text{TCR}=-16.20\text{ dB}$）。单纯空场均值模板相减（方案 A）难以自适应吸收采集期间直射波的微幅幅度漂移。借鉴子空间投影杂波抑制思想\upcite{tivive2015}，本文对 6 组热稳定空场记录 $\mathbf{D}_i\in\mathbb{C}^{N_p\times 6}$ 做奇异值分解 $\mathbf{D}_i = \mathbf{U}_i\bm{\Sigma}_i\mathbf{V}_i^{\mathrm{H}}$，在早于最近 $35\text{ cm}$ 目标回波到达前 $1.0\text{ ns}$ 的纯直射波早时窗 $\Omega_{\text{dw},i}=\bigl[t_{\text{dw},i}-1.1\text{ ns},\,\min(t_{\text{dw},i}+0.95\text{ ns},\,\tau_i(0.35\text{ m})-1.0\text{ ns})\bigr]$ 内最小二乘估计投影系数并全时域扣除：
+\begin{equation}
+    \hat{\mathbf{c}}_i = \arg\min_{\mathbf{c}}\bigl\|\mathbf{y}_i(\Omega_{\text{dw},i}) - \mathbf{U}_{i,1:K}(\Omega_{\text{dw},i})\mathbf{c}\bigr\|_2^2, \qquad
+    \mathbf{y}_{i,\text{clean}} = \mathbf{y}_i - \mathbf{U}_{i,1:K}\hat{\mathbf{c}}_i.
+    \label{eq:dw_ls}
+\end{equation}
 
-\subsubsection{定量评价指标、短窗过拟合诊断与阶次选型}
-为兼顾直波清除能力与目标回波完整性，定义四项定量指标：直射波抑制比 $\text{DWSR}$、早时残余幅值比 $\rho_{\text{early}}$、参照通道目标-直波信杂比 $\text{TCR}$ 与相对模板相减的目标主峰保留率 $\eta_{\text{pres}}$：
-\begin{align}
-    \text{DWSR} &= 10\lg\frac{E_{\text{dw,raw}}}{E_{\text{dw,after}}}, &
-    \rho_{\text{early}} &= \sqrt{\frac{E_{\text{dw,after}}}{E_{\text{dw,raw}}}}\times 100\%, \label{eq:dw_metrics_a} \\
-    \text{TCR} &= 20\lg\frac{A_{\text{tgt,ref}}}{A_{\text{dw,ref}}}, &
-    \eta_{\text{pres}} &= \frac{A_{\text{tgt,ref}}}{A_{\text{tgt,ref}}^{(\text{sub})}}\times 100\%, \label{eq:dw_metrics_b}
-\end{align}
-其中 $E_{\text{dw,raw}}$ 与 $E_{\text{dw,after}}$ 为全 63 通道在早时窗 $\Omega_{\text{dw},i}$ 内的抑制前后总能量，$A_{\text{tgt,ref}}$ 与 $A_{\text{dw,ref}}$ 分别为参照通道在理论目标窗（$\pm 0.8\text{ ns}$）与直波窗内的包络峰值，$A_{\text{tgt,ref}}^{(\text{sub})}$ 为方案 A 的对应目标峰值。
+\subsubsection{短窗过拟合诊断与子空间阶次选型}
+采用直射波抑制比 $\text{DWSR}=10\lg(E_{\text{dw,raw}}/E_{\text{dw,after}})$、早时残余幅值比 $\rho_{\text{early}}=\sqrt{E_{\text{dw,after}}/E_{\text{dw,raw}}}$、参照通道目标-直波比 $\text{TCR}=20\lg(A_{\text{tgt,ref}}/A_{\text{dw,ref}})$ 及相对模板法主峰幅值比 $\eta_{\text{pres}}=A_{\text{tgt,ref}}/A_{\text{tgt,ref}}^{(\text{sub})}$ 联合评估窗内清除度与窗外保真度（注：因模板法含微弱空场热噪扰动，$\eta_{\text{pres}}$ 可在 $100\%$ 附近出现 $\pm 0.2\%$ 即 $<0.02\text{ dB}$ 的正常微幅波动）。
 
-在 $1\times$ 采样率下，$\Omega_{\text{dw},i}$ 仅覆盖 $6\sim 9$ 个样点。表 \ref{tab:p1_dw} 与图 \ref{fig:p1_dw} 给出了窗内抑制与窗外稳定性消融结果：无正则 $K=2$ 虽在早时窗内表观抑制更深，但二阶系数大幅震荡（最大 $|c_1|/|c_0|=48.86$），导致窗外旁瓣抬升 $+1.27\text{ dB}$、晚时噪底恶化 \textbf{$+4.70\text{ dB}$}；而\textbf{一阶低秩 SVD（$K=1$）}在墙体数据上将 $\text{DWSR}$ 由模板相减的 $27.79\text{ dB}$ 提高至 \textbf{$39.28\text{ dB}$}（$\text{TCR}$ 净增 $+8.75\text{ dB}$），目标回波保留率达 \textbf{$100.13\%$}（金属检验集 \textbf{$100.06\%$}），且窗外旁瓣再降 $-0.86\text{ dB}$、晚时噪底仅变 $+0.01\text{ dB}$。因此，后续成像链路统一采用 $K=1$ 主方案。
+在原始采样率下，早时窗 $\Omega_{\text{dw},i}$ 仅含 $6\sim 9$ 个采样点。表 \ref{tab:p1_dw} 与图 \ref{fig:p1_dw} 显示：无正则二阶投影（$K=2$）虽在短窗内表观残差更低，但二阶系数严重病态震荡（最大 $|c_1|/|c_0|=48.86$），导致窗外旁瓣抬升 $+1.27\text{ dB}$、晚时背景噪底恶化 \textbf{$+4.70\text{ dB}$}；而\textbf{一阶低秩 SVD（$K=1$）}在全量墙体上将 $\text{DWSR}$ 由模板法的 $27.79\text{ dB}$ 提升至 \textbf{$39.28\text{ dB}$}（$\text{TCR}$ 净增 $+8.75\text{ dB}$），相对模板法主峰幅值比为 $100.13\%$（$+0.01\text{ dB}$），窗外旁瓣再降 $-0.86\text{ dB}$ 且晚时噪底仅变 $+0.01\text{ dB}$，故确立为全链路统一主方案。
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{直射波抑制方法在窗内抑制、目标保留率与窗外稳定性上的定量消融对比}
+\caption{直射波抑制方法在早时窗内抑制、主峰保真与窗外噪底稳定性上的消融对比}
 \label{tab:p1_dw}
 \footnotesize\setlength{\tabcolsep}{3.8pt}
-\resizebox{\textwidth}{!}{%
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{llcccccc}
 \toprule
-评估数据集 & 抑制方法 & DWSR (dB) & 早时残余 $\rho_{\text{early}}$ & TCR (dB) & 目标保留率 $\eta_{\text{pres}}$ & 窗外旁瓣 vs 模板 & 晚时噪底 vs 模板 \\
+评估数据集 & 抑制方法 & DWSR (dB) & 早时残余 $\rho_{\text{early}}$ & TCR (dB) & 相对模板主峰比 & 窗外旁瓣变化 & 晚时噪底变化 \\
 \midrule
 \multirow{4}{*}{金属板检验集} & 校准后原始信号 & $0.00$ & $100.0\%$ & $-10.17$ & $99.59\%$ & $+14.18\text{ dB}$ & $+0.28\text{ dB}$ \\
- & 方案 A (模板相减) & $26.56$ & $4.81\%$ & $+23.96$ & $100.00\%$ & $0.00\text{ dB}$ & $0.00\text{ dB}$ \\
+ & 方案 A (均值模板相减) & $26.56$ & $4.81\%$ & $+23.96$ & $100.00\%$ & $0.00\text{ dB}$ & $0.00\text{ dB}$ \\
  & \textbf{方案 B (SVD $K=1$, 主方案)} & $\mathbf{35.53}$ & $\mathbf{1.84\%}$ & $\mathbf{+29.35}$ & $\mathbf{100.06\%}$ & $\mathbf{-0.22\text{ dB}}$ & $\mathbf{+0.00\text{ dB}}$ \\
- & 对照：无正则 SVD $K=2$ & $39.33$ & $1.19\%$ & $+32.85$ & $101.05\%$ & $+0.90\text{ dB}$ (恶化) & $+2.13\text{ dB}$ (恶化) \\
+ & 对照：无正则 SVD $K=2$ & $39.33$ & $1.19\%$ & $+32.85$ & $101.05\%$ & $+0.90\text{ dB}$ & $+2.13\text{ dB}$ \\
 \midrule
 \multirow{4}{*}{全量墙体数据} & 校准后原始信号 & $0.00$ & $100.0\%$ & $-16.20$ & $132.34\%$ & $+22.07\text{ dB}$ & $+2.78\text{ dB}$ \\
- & 方案 A (模板相减) & $27.79$ & $4.11\%$ & $+12.89$ & $100.00\%$ & $0.00\text{ dB}$ & $0.00\text{ dB}$ \\
+ & 方案 A (均值模板相减) & $27.79$ & $4.11\%$ & $+12.89$ & $100.00\%$ & $0.00\text{ dB}$ & $0.00\text{ dB}$ \\
  & \textbf{方案 B (SVD $K=1$, 主方案)} & $\mathbf{39.28}$ & $\mathbf{1.16\%}$ & $\mathbf{+21.64}$ & $\mathbf{100.13\%}$ & $\mathbf{-0.86\text{ dB}}$ & $\mathbf{+0.01\text{ dB}}$ \\
- & 对照：无正则 SVD $K=2$ & $43.88$ & $0.68\%$ & $+26.33$ & $101.59\%$ & $+1.27\text{ dB}$ (恶化) & $+4.70\text{ dB}$ (恶化) \\
+ & 对照：无正则 SVD $K=2$ & $43.88$ & $0.68\%$ & $+26.33$ & $101.59\%$ & $+1.27\text{ dB}$ & $+4.70\text{ dB}$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
     \centering
     \includegraphics[width=0.98\textwidth]{fig1_4_direct_wave_suppression.png}
-    \caption{近距墙体 \texttt{data1-42cm}（左）与远距墙体 \texttt{data6-121cm}（中）直射波抑制包络对比，以及 DWSR 与 TCR 定量柱状对比（右）}
+    \caption{近距墙体 \texttt{data1-42cm}（左）与远距墙体 \texttt{data6-121cm}（中）直射波抑制包络对比及定量指标对比（右）}
     \label{fig:p1_dw}
 \end{figure}
 
 \subsubsection{空场远端回波的跨场景硬件物理归因}
-空场一阶基底在目标时延窗 $[103.5,120.0]\text{ ns}$ 内携带相对直射波 $-7.82\text{ dB}$ 的远端回波，三大主峰位于 $121.2\text{ cm}$（$-12.45\text{ dB}$）、$162.4\text{ cm}$（$-17.91\text{ dB}$）与 $233.6\text{ cm}$（$-21.63\text{ dB}$）。为判别其是否源于测距室固有静物，表 \ref{tab:p1_xcorr} 给出了空场模板与墙体成像、金属成像全站均值在 5 处远端时窗上的全 63 通道复相关系数。可以看到，在 $121.2\sim 233.6\text{ cm}$ 五处窗口上，空场与墙体均值的复相关性达 $0.925\sim 0.998$，与金属均值亦达 $0.832\sim 0.997$，且幅值接近。由此推断，空场远端回波并非测距实验室静态环境杂波，而是\textbf{随雷达阵面与蓝色同轴射频馈线刚性移动的直射波自身硬件内部级联反射}。因此，问题 1、问题 2 与问题 3 统一使用全时域一阶 SVD 扣除，可同步清除直射波及其远端硬件尾波。
+空场一阶基底在目标时延区间 $[103.5,120.0]\text{ ns}$ 内携带相对直射波 $-7.82\text{ dB}$ 的远端回波，主峰分别对应等效距离 $121.2\text{ cm}$、$162.4\text{ cm}$ 与 $233.6\text{ cm}$。为判别其究竟是测距实验室静态环境杂波还是雷达自身硬件尾波，表 \ref{tab:p1_xcorr} 计算了空场基底与问题 2 墙体成像、问题 3 金属成像（在不同场地扫描）全站均值在五处远端时窗上的 63 通道复相关系数。在 $121.2\sim 233.6\text{ cm}$ 五处窗口上，空场与墙体均值的复相关性高达 $0.925\sim 0.998$，与金属均值亦达 $0.832\sim 0.997$，证明该远端回波是\textbf{随阵面与同轴射频馈线刚性移动的直射波硬件内部级联反射}。因此，三问统一采用全时域一阶 SVD 扣除可同步清除直射波及其远端硬件尾波。
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
 \caption{空场远端回波与墙体/金属成像全站均值在全 63 通道上的跨场景复相关性}
 \label{tab:p1_xcorr}
-\footnotesize\setlength{\tabcolsep}{6pt}
+\footnotesize\setlength{\tabcolsep}{5pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{lccccc}
 \toprule
 等效距离与时延窗 & $121.2\text{ cm}$ & $144.5\text{ cm}$ & $162.4\text{ cm}$ & $178.5\text{ cm}$ & $233.6\text{ cm}$ \\
  & $[107.0,109.0]\text{ ns}$ & $[108.5,110.5]\text{ ns}$ & $[109.75,111.75]\text{ ns}$ & $[110.75,112.75]\text{ ns}$ & $[114.5,116.5]\text{ ns}$ \\
 \midrule
-$|\text{corr}(\text{空场},\,\text{墙体均值})|$ & $\mathbf{0.998}$ & $\mathbf{0.996}$ & $\mathbf{0.989}$ & $\mathbf{0.968}$ & $\mathbf{0.925}$ \\
-$|\text{corr}(\text{空场},\,\text{金属均值})|$ & $\mathbf{0.997}$ & $\mathbf{0.981}$ & $\mathbf{0.970}$ & $\mathbf{0.926}$ & $0.832$ \\
+$|\text{corr}(\text{空场},\,\text{墙体成像均值})|$ & $\mathbf{0.998}$ & $\mathbf{0.996}$ & $\mathbf{0.989}$ & $\mathbf{0.968}$ & $\mathbf{0.925}$ \\
+$|\text{corr}(\text{空场},\,\text{金属成像均值})|$ & $\mathbf{0.997}$ & $\mathbf{0.981}$ & $\mathbf{0.970}$ & $\mathbf{0.926}$ & $0.832$ \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
-\subsection{问题 1.3：63 通道全盲二区相干镜像测距与两级硬件鬼影发现}
-结合式 (\ref{eq:2nd_nyq_demod}) 与 (\ref{eq:mirror_tof})，引入归一化几何扩散权重 $\tilde{\omega}_i(d) = \omega_i R_i(d) / \bar{R}(d)$（$\omega_i$ 由式 (\ref{eq:nmse_weight}) 给出），建立 63 通道第二奈奎斯特区相干镜像聚焦谱：
+\subsection{问题 1.3：63 通道盲首峰相干镜像测距、外推检验与两级鬼影辨识}
+结合式 (\ref{eq:2nd_nyq_demod}) 与 (\ref{eq:mirror_tof})，引入归一化几何扩散权重 $\tilde{\omega}_i(d) = \omega_i R_i(d)/\bar{R}(d)$，构建 63 通道第二奈奎斯特区相干镜像聚焦谱：
 \begin{equation}
     J_{\text{coh}}(d) = \left|\sum_{i=0}^{62} \tilde{\omega}_i(d)\, \tilde{y}_i^{\text{MF}}\bigl(\tau_i(d)\bigr)\, \ee^{-\jj 2\pi f_s \tau_i(d)}\right|, \qquad d \in [0.32, 1.60]\;\text{m}.
     \label{eq:ranging_focus}
 \end{equation}
 
-\textbf{两级系统内部反射鬼影的实测辨识}：将聚焦诊断范围延展至 $[0.32,2.80]\text{ m}$ 后，在全部 20/20 组金属板（理想良导体，不存在穿透后表面回波）以及 20/20 组墙体记录中，均稳定观测到两级随目标距离 1:1 刚性平移的系统内部二次反射鬼峰：
+\textbf{两级系统内部反射鬼影的实测发现}：将诊断范围延展至 $[0.32,2.80]\text{ m}$ 后，在全部 20/20 组金属板（理想良导体，无穿透后表面）与 20/20 组墙体记录中，均稳定检出两级随主目标距离 1:1 刚性平移的系统内部二次反射峰：（1）\textbf{一级前端失配鬼影（$+29\text{ cm}, \Delta\tau\approx 1.92\text{ ns}$）}：金属板位于 $+28.84\pm 0.46\text{ cm}$（相对主峰幅值 $17.5\%$），墙体位于 $+29.55\pm 0.51\text{ cm}$（$19.6\%$）；（2）\textbf{二级射频同轴馈线鬼影（$+114\text{ cm}, \Delta\tau\approx 7.60\text{ ns}$）}：金属板位于 \textbf{$+114.07\pm 0.72\text{ cm}$}（相对幅值 $28.7\%,-10.9\text{ dB}$），墙体位于 \textbf{$+113.91\pm 0.55\text{ cm}$}（$30.0\%,-10.5\text{ dB}$），对应阵面背部聚四氟乙烯/聚乙烯同轴射频馈线（波速因子 $v_p\approx 0.67c$，线长约 $0.76\text{ m}$）的往返二次反射。
+
+测距算法对金属板与墙体不作类别区分，统一采用盲首峰判别（取聚焦谱上首个局部极大值 $\ge \gamma_{\text{fsp}} J_{\max}$，$\gamma_{\text{fsp}}=0.40$）。多模型精度消融及外推检验汇总于表 \ref{tab:p1_ranging} 与图 \ref{fig:p1_ranging}，20 组偶奇分层检验集逐组估计值列于表 \ref{tab:p1_test20}（全 40 组明细将于终稿附录给出）：
 \begin{itemize}
-    \item \textbf{一级前端失配鬼影（$+29\text{ cm}, \Delta\tau\approx 1.92\text{ ns}$）}：金属板 20/20 组位于 $+28.84\pm 0.46\text{ cm}$（相对主峰幅值 $17.5\%$），墙体 20/20 组位于 $+29.55\pm 0.51\text{ cm}$（$19.6\%$）；
-    \item \textbf{二级射频同轴馈线鬼影（$+114\text{ cm}, \Delta\tau\approx 7.60\text{ ns}$）}：金属板 20/20 组位于 \textbf{$+114.07\pm 0.72\text{ cm}$}（相对幅值 \textbf{$28.7\%$}, $-10.9\text{ dB}$），墙体 20/20 组位于 \textbf{$+113.91\pm 0.55\text{ cm}$}（\textbf{$30.0\%$}, $-10.5\text{ dB}$），与题图 6(b) 阵面背面成捆蓝色同轴射频馈线（波速因子 $v_p\approx 0.67c$、线长约 $0.76\text{ m}$ 往返等效空气单程约 $114\text{ cm}$）相吻合。
+    \item \textbf{同距离域盲测与跨目标泛化}：主模型将金属板检验集 RMSE 由单通道的 $1.933\text{ cm}$ 降至 \textbf{$0.456\text{ cm}$}（偏差 $+0.025\text{ cm}$），全量 20 组金属板回归斜率达 $0.9991$（$R^2=0.99916$，等效光速误差 $+0.09\%$）；跨目标墙体检验集 RMSE 降至 \textbf{$0.754\text{ cm}$}（同目标墙体校准对照为 $0.506\text{ cm}$）。跨目标墙体存在 $+0.595\text{ cm}$ 正向均值偏置，源于多孔砖表层粗糙度与浅表微渗透使等效电磁反射面较良导体前表面微幅内移约 $6\text{ mm}$。
+    \item \textbf{近距标定$\to$远距外推盲测检验}：为验证校准参数在标定距离区间外的真实外推能力，仅用最近 10 组金属板（$48\sim 65\text{ cm}$）独立标定（得 $\tau_{0,\text{sys}}=99.9588\pm 0.0343\text{ ns}$），直接在最远 10 组金属板（$68\sim 99\text{ cm}$）与最远 10 组跨目标墙体（$76\sim 121\text{ cm}$，最大距离达标定上界的 $1.86\times$）上执行全盲测距，外推 RMSE 分别达 \textbf{$0.186\text{ cm}$}（$\eta_{\text{coh}}=0.9771$）与 \textbf{$0.911\text{ cm}$}（$\eta_{\text{coh}}=0.9060$），证实通道校准捕获的是距离无关的硬件固有响应。
+    \item \textbf{单通道对照现象解释}：表 \ref{tab:p1_ranging} 中单通道（校准+SVD）的 RMSE（$1.979/1.898\text{ cm}$）略高于未校准单通道（$1.933/1.862\text{ cm}$），原因是单通道基线取自参照通道 $i_{\text{ref}}=26$（相对频响恒为 $1$），带边 $50\text{ MHz}$ 升余弦窗会微幅展宽单路脉压主瓣；这从反面印证了校准的核心作用在于实现 63 路跨阵元相干聚焦，使测距误差降低 $2.5\sim 4.3$ 倍。
 \end{itemize}
 
-测距算法对金属板与墙体不作类别区分，统一采用盲首峰判别（取聚焦曲线上首个局部极大值 $\ge \gamma_{\text{fsp}} J_{\max}$，默认 $\gamma_{\text{fsp}}=0.40$）。多模型精度消融汇总于表 \ref{tab:p1_ranging} 与图 \ref{fig:p1_ranging}，20 组独立检验集的逐组盲测估计值列于表 \ref{tab:p1_test20}（全 40 组明细见附录 B）。主模型将金属板检验集 RMSE 由单通道的 $1.933\text{ cm}$ 降至 \textbf{$0.456\text{ cm}$}（均值偏差 $+0.025\text{ cm}$），跨目标墙体检验集 RMSE 降至 \textbf{$0.754\text{ cm}$}（同目标标定为 $0.506\text{ cm}$）；全量 20 组金属板测距回归斜率达 \textbf{$0.9991$}（$R^2=0.99916$，等效光速误差 $+0.09\%$）。
-
-值得说明的是，表 \ref{tab:p1_ranging} 中单通道（校准+SVD）的 RMSE（$1.979 / 1.898\text{ cm}$）略高于单通道（未校准）（$1.933 / 1.862\text{ cm}$）。原因在于单通道基线取自参照通道 Row 4 $k=3$（其相对频响恒为 $1$），校准本身不改变该通道的相位基准，但施加 $50\text{ MHz}$ 带边升余弦窗会微幅展宽单路脉压主瓣（如金属 \texttt{data18-70cm} 偏大 $+0.20\text{ cm}$），且早时窗一阶 SVD 与直接模板相减在个别多径样本上存在细微干扰差异（如墙体 \texttt{data18-105cm} 偏大 $+0.80\text{ cm}$）。这从反面印证了通道校准的核心价值在于实现 \textbf{63 路阵元的跨通道相干对齐}，使测距 RMSE 较单通道下降 $2.5\sim 4.3$ 倍。
-
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{问题 1.3 全量 40 组测距数据多模型精度消融对比（单位：$\text{cm}$）}
+\caption{问题 1.3 测距多模型消融与“近距标定$\to$远距外推”泛化对比（单位：$\text{cm}$）}
 \label{tab:p1_ranging}
-\footnotesize\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
+\footnotesize\setlength{\tabcolsep}{3.8pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{llcccc}
 \toprule
-数据集划分 & 测距模型 & MAE & RMSE & Max Error & Bias \\
+评估协议与数据集划分 & 测距模型 & MAE & RMSE & Max Err & Bias \\
 \midrule
-\multirow{4}{*}{金属板检验集 ($n=10$)} & 单通道 (未校准 / 校准+SVD) & $1.630 / 1.680$ & $1.933 / 1.979$ & $4.000 / 4.100$ & $+1.010 / +1.040$ \\
+\multirow{4}{*}{金属板偶奇盲测 ($n=10$, $48\sim 99\text{ cm}$)} & 单通道 (未校准 / 校准+SVD) & $1.630 / 1.680$ & $1.933 / 1.979$ & $4.000 / 4.100$ & $+1.010 / +1.040$ \\
  & 63 通道一区相干 & $0.405$ & $0.529$ & $1.300$ & $+0.335$ \\
  & 63 通道非相干 / Huber WLS & $0.350 / 0.374$ & $0.458 / 0.504$ & $1.150 / 1.276$ & $+0.060 / +0.098$ \\
  & \textbf{63 通道二区相干 (主模型)} & $\mathbf{0.355}$ & $\mathbf{0.456}$ & $\mathbf{1.100}$ & $\mathbf{+0.025}$ \\
 \midrule
-\multirow{4}{*}{墙体跨目标检验集 ($n=10$)} & 单通道 (未校准 / 校准+SVD) & $1.600 / 1.690$ & $1.862 / 1.898$ & $2.950 / 2.950$ & $+1.600 / +1.690$ \\
+\multirow{4}{*}{墙体跨目标盲测 ($n=10$, $44\sim 121\text{ cm}$)} & 单通道 (未校准 / 校准+SVD) & $1.600 / 1.690$ & $1.862 / 1.898$ & $2.950 / 2.950$ & $+1.600 / +1.690$ \\
  & 63 通道一区相干 & $1.165$ & $1.309$ & $2.500$ & $+1.165$ \\
  & 63 通道非相干 / Huber WLS & $0.800 / 0.872$ & $0.919 / 1.002$ & $1.800 / 1.876$ & $+0.800 / +0.859$ \\
  & \textbf{63 通道二区相干 (主模型)} & $\mathbf{0.615}$ & $\mathbf{0.754}$ & $\mathbf{1.650}$ & $\mathbf{+0.595}$ \\
 \midrule
-墙体同目标检验集 ($n=10$) & 63 通道二区相干 (对照) & $0.385$ & $0.506$ & $1.050$ & $-0.005$ \\
+墙体同目标校准对照 ($n=10$) & 63 通道二区相干 (同介质对照) & $0.385$ & $0.506$ & $1.050$ & $-0.005$ \\
+\textbf{近距标定 ($48\sim 65$) $\to$ 远距金属} ($68\sim 99$) & \textbf{63 通道二区相干 (距离外推)} & $\mathbf{0.165}$ & $\mathbf{0.186}$ & $\mathbf{0.250}$ & $\mathbf{-0.055}$ \\
+\textbf{近距标定 ($48\sim 65$) $\to$ 远距墙体} ($76\sim 121$) & \textbf{63 通道二区相干 (跨目标+外推)} & $\mathbf{0.795}$ & $\mathbf{0.911}$ & $\mathbf{1.700}$ & $\mathbf{+0.795}$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{问题 1.3 全部 20 组独立检验集（10 组金属板 + 10 组跨目标墙体）逐组盲测距结果（单位：$\text{cm}$）}
+\caption{问题 1.3 全部 20 组偶奇分层独立检验集（10 组金属板 + 10 组跨目标墙体）逐组盲测结果（单位：$\text{cm}$）}
 \label{tab:p1_test20}
-\footnotesize\setlength{\tabcolsep}{4.5pt}
-\resizebox{\textwidth}{!}{%
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{lccc|lccc}
 \toprule
-金属板检验集样本 & 真值 $d$ & 估计 $\hat{d}$ & 误差 $\hat{d}-d$ & 墙体跨目标检验集样本 & 真值 $d$ & 估计 $\hat{d}$ & 误差 $\hat{d}-d$ \\
+金属板检验集样本 & 真值 $d$ & 估计 $\hat{d}$ & 误差 $\hat{d}-d$ & 墙体跨目标检验样本 & 真值 $d$ & 估计 $\hat{d}$ & 误差 $\hat{d}-d$ \\
 \midrule
 \texttt{data14-48cm} & $48.0$ & $47.80$ & $-0.20$ & \texttt{data5-44cm} & $44.0$ & $43.90$ & $-0.10$ \\
 \texttt{data15-53cm} & $53.0$ & $52.40$ & $-0.60$ & \texttt{data14-48cm} & $48.0$ & $48.65$ & $+0.65$ \\
@@ -444,177 +475,158 @@ $|\text{corr}(\text{空场},\,\text{金属均值})|$ & $\mathbf{0.997}$ & $\math
 \texttt{data4-87cm} & $87.0$ & $87.30$ & $+0.30$ & \texttt{data18-105cm} & $105.0$ & $105.90$ & $+0.90$ \\
 \texttt{data6-99cm} & $99.0$ & $99.15$ & $+0.15$ & \texttt{data6-121cm} & $121.0$ & $122.65$ & $+1.65$ \\
 \midrule
-\textbf{金属检验汇总} & \multicolumn{3}{c|}{\textbf{MAE $=0.355$, RMSE $=0.456$, Bias $=+0.025$}} & \textbf{墙体跨目标汇总} & \multicolumn{3}{c}{\textbf{MAE $=0.615$, RMSE $=0.754$, Bias $=+0.595$}} \\
+\textbf{金属汇总} & \multicolumn{3}{c|}{\textbf{MAE $=0.355$, RMSE $=0.456$, Bias $=+0.025$}} & \textbf{墙体汇总} & \multicolumn{3}{c}{\textbf{MAE $=0.615$, RMSE $=0.754$, Bias $=+0.595$}} \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.96\textwidth]{fig1_5_ranging_focusing_and_errors.png}
-    \caption{63 通道二区相干镜像聚焦曲线（左图右端 $158\text{ cm}$ 处可见 $+114\text{ cm}$ 馈线鬼峰）与全量测距误差消融对比}
+    \includegraphics[width=0.97\textwidth]{fig1_5_ranging_focusing_and_errors.png}
+    \caption{63 通道二区相干镜像聚焦曲线（左图右端 $158\text{ cm}$ 处可见 $+114\text{ cm}$ 馈线鬼峰）与测距误差消融对比}
     \label{fig:p1_ranging}
 \end{figure}
 \FloatBarrier
 
 % ==================== 第 4 节 ====================
-\section{问题 2：物理驱动远距增益增强与墙体二维剖面成像}
+\section{问题 2：分段参数化距离增益补偿与墙体二维剖面成像}
 
-\subsection{问题 2.1：物理锚定三元联合增益与盲检内点寻优}
-墙体成像数据包含 $J=33$ 组扫描站位（$x_j=-20+5(j-1)\text{ cm}$），均直接复用问题 1 校准逆滤波器与全时域一阶 SVD 直射波抑制。在无增益（$G=1$）初图中，后墙 B 相对前墙 A 峰值比仅 $B/A=0.173$（$-15.22\text{ dB}$），被前墙 A 遮挡区域低至 $B_{\text{occ}}/A=0.024$（$-32.53\text{ dB}$）。结合延展竖直墙面的镜面扩散规律、穿墙双程指数衰减与远端噪声软限幅约束，以等效单程距离 $r = R_{j,k}(\mathbf{q})/2$（经近场防奇异截断 $r_{\text{eff}}=\max(r,\,0.15\text{ m})$）构造三元联合增益函数：
+\subsection{问题 2.1：分段参数化距离增益模型、无参考寻优与权重稳健性}
+墙体成像数据含 $J=33$ 个扫描站位（$x_j=-20+5(j-1)\text{ cm}$），直接继承问题 1 逆滤波器与全时域一阶 SVD 直射波抑制。在无增益（$G=1$）初图中，后墙 B 相对前墙 A 峰值比仅 $0.173$（$-15.22\text{ dB}$），前墙遮挡区低至 $0.024$（$-32.53\text{ dB}$）。依据电磁传播机理，以等效单程距离 $r=R_{j,k}(\mathbf{q})/2$（近场截断 $r_{\text{eff}}=\max(r,0.15\text{ m})$）构造一维分段参数化距离增益函数：
 \begin{equation}
-    G(r) = \underbrace{\left(\frac{r_{\text{eff}}}{r_0}\right)^{\gamma}}_{\text{几何扩散补偿}} \cdot
-    \underbrace{\exp\!\Bigl(\beta\cdot\max(0,\, r_{\text{eff}} - r_{\text{cut}})\Bigr)}_{\text{穿墙附加衰减补偿}} \cdot
-    \underbrace{\frac{1}{1 + (r_{\text{eff}} / r_{\max})^p}}_{\text{远距噪声软限幅}}, \qquad r_{\text{eff}} = \max(r,\, 0.15\;\text{m}).
+    G(r) = \underbrace{\left(\frac{r_{\text{eff}}}{r_0}\right)^{\gamma}}_{\text{延展面扩散补偿}} \cdot
+    \underbrace{\exp\!\Bigl(\beta\cdot\max(0,\, r_{\text{eff}} - r_{\text{cut}})\Bigr)}_{\text{穿墙附加指数补偿}} \cdot
+    \underbrace{\frac{1}{1 + (r_{\text{eff}} / r_{\max})^p}}_{\text{远距有理软限幅}},
     \label{eq:gain_model}
 \end{equation}
-为避免多自由度过拟合及边界触边，依据物理先验锚定三项参数：参考距离 $r_0=0.50\text{ m}$、延展面镜面扩散指数 $\gamma=1.00$、位于前墙 A 主瓣后沿之外的衰减起算点 $r_{\text{cut}}=1.00\text{ m}$（限幅阶次 $p=6$）。
+为减少经验自由度，由几何与物理先验固定基准距离 $r_0=0.50\text{ m}$、无限延展平面镜面扩散指数 $\gamma=1.00$、位于前墙 A 主瓣后沿外的补偿起算点 $r_{\text{cut}}=1.00\text{ m}$ 及滚降阶次 $p=6$，仅对剩余两项未知参数 $(\beta, r_{\max})$ 执行二维网格搜索。
 
-\textbf{无真值泄露的盲检寻优与定量指标}：寻优过程不引用题图 5(b) 的任何几何真值，而是仅由 $G=1$ 初图自动提取前墙投影带（$x_A\in[22.9,104.1]\text{ cm}$、后沿 $y_{A,\text{hi}}=67.9\text{ cm}$）与远景 $70\%$ 分位数连续后墙脊带（$\hat{y}_B=210.0\text{ cm}$、后墙评价区 $[190,238]\text{ cm}$、空腔杂波区 $[85.9,180.0]\text{ cm}$、远端噪声区 $[242,250]\text{ cm}$）。记后墙区峰值为 $P_B$、前 $10\%$ 高幅像素均值为 $\mu_{\text{top10},B}$，空腔杂波区均方根、均值与标准差分别为 $\sigma_{\text{rms}},\mu_{\text{clut}},\sigma_{\text{clut}}$，前墙旁瓣相对电平为 $\text{SLL}_A$，远端噪声均方根为 $\sigma_{\text{far}}$，则各项成像指标定义为：
+\textbf{初图自引导区域提取与多指标权衡寻优}：寻优过程不读取标称墙体坐标，而是仅由 $G=1$ 初图自动定位近距强反射带（$x_A\in[22.9,104.1]\text{ cm}$、后沿 $67.9\text{ cm}$）及远端水平 $70\%$ 分位数连续脊带（$\hat{y}_B=210.0\text{ cm}$、后墙带 $[190,238]\text{ cm}$、空腔杂波带 $[85.9,180.0]\text{ cm}$、远端噪声带 $[242,250]\text{ cm}$）。记后墙峰值为 $P_B$、前 $10\%$ 强像素均值为 $\mu_{\text{top10},B}$，空腔杂波均方根、均值与标准差为 $\sigma_{\text{rms}},\mu_{\text{clut}},\sigma_{\text{clut}}$，定义后墙信杂比与对比度噪声比为：
+\begin{equation}
+    \text{SCR}_B = 20\lg\frac{P_B}{\sigma_{\text{rms}}}, \qquad
+    \text{CNR}_B = 20\lg\frac{\mu_{\text{top10},B} - \mu_{\text{clut}}}{\sigma_{\text{clut}}},
+    \label{eq:p2_metrics}
+\end{equation}
+同理记前墙旁瓣抬升为 $\Delta\text{SLL}_A=\text{SLL}_A-\text{SLL}_{A,0}$，远端相对噪底为 $\text{Noise}_{\text{far}}=20\lg(\sigma_{\text{far}}/P_B)$，前后墙峰值比与遮挡比的分贝值为 $R_{BA}=20\lg(P_B/P_A)$、$R_{BA,\text{occ}}=20\lg(P_{B,\text{occ}}/P_A)$（混合比 $R_{BA}^{\text{mix}}=0.55 R_{BA}+0.45 R_{BA,\text{occ}}$，参考平衡比 $R_{BA}^*=20\lg 0.90\approx -0.92\text{ dB}$）。在宽网格 $\beta\in\{0.0,0.3,0.6,0.9,1.2,1.5\}\text{ m}^{-1}\times r_{\max}\in\{2.20,2.35,\dots,3.10\}\text{ m}$（共 42 点）上构建由“对比度/信杂比收益—幅值过冲约束—旁瓣噪底惩罚”三类准则组成的评价函数：
 \begin{align}
-    \text{SCR}_B &= 20\lg\frac{P_B}{\sigma_{\text{rms}}}, &
-    \text{CNR}_B &= 20\lg\frac{\mu_{\text{top10},B} - \mu_{\text{clut}}}{\sigma_{\text{clut}}}, \label{eq:p2_metrics_a} \\
-    \Delta\text{SLL}_A &= \text{SLL}_A - \text{SLL}_{A,0}, &
-    \text{Noise}_{\text{far}} &= 20\lg\frac{\sigma_{\text{far}}}{P_B}. \label{eq:p2_metrics_b}
-\end{align}
-在宽域均匀网格 $\beta\in\{0.0,0.3,0.6,0.9,1.2,1.5\}\text{ m}^{-1}$、$r_{\max}\in\{2.20,2.35,\dots,3.10\}\text{ m}$ 上最大化兼顾后墙信杂比、对比度、前后墙幅值平衡与旁瓣/噪底约束的综合目标函数：
-\begin{align}
-    J_{\text{gain}}(\beta, r_{\max}) &= 0.30\,\text{CNR}_B + 0.35\,\text{CNR}_{B,\text{occ}} + 0.25\,\text{SCR}_B + 0.30\,\text{SCR}_{B,\text{occ}} \notag \\
-    &\quad - 0.85\bigl|R_{BA}^{\text{mix}} - R_{BA}^*\bigr| - 2.20\max(0,\, R_{BA}-3.5) \notag \\
-    &\quad - 0.70\max(0,\, \Delta\text{SLL}_A-2.0) - 0.45\max(0,\, \text{Noise}_{\text{far}}+15.0),
+    J_{\text{gain}}(\beta, r_{\max}) &= \bigl(0.30\,\text{CNR}_B + 0.35\,\text{CNR}_{B,\text{occ}} + 0.25\,\text{SCR}_B + 0.30\,\text{SCR}_{B,\text{occ}}\bigr) \notag \\
+    &\quad - \bigl(0.85\lvert R_{BA}^{\text{mix}} - R_{BA}^*\rvert + 2.20\max(0,\, R_{BA}-3.5)\bigr) \notag \\
+    &\quad - \bigl(0.70\max(0,\, \Delta\text{SLL}_A-2.0) + 0.45\max(0,\, \text{Noise}_{\text{far}}+15.0)\bigr).
     \label{eq:gain_score}
 \end{align}
-其中 $R_{BA}=20\lg(P_B/P_A)$、$R_{BA,\text{occ}}=20\lg(P_{B,\text{occ}}/P_A)$、混合平衡项 $R_{BA}^{\text{mix}}=0.55 R_{BA}+0.45 R_{BA,\text{occ}}$，目标比 $R_{BA}^*=20\lg(0.90)\approx -0.92\text{ dB}$。如图 \ref{fig:p2_gain_curves}(b) 所示，综合目标 $J_{\text{gain}}$ 在二维网格内部取得唯一全局最优点（最优得分 $1.62$）：
-\begin{equation}
-    \gamma = 1.00,\quad r_{\text{cut}} = 1.00\;\text{m},\quad \beta = 0.60\;\text{m}^{-1},\quad r_{\max} = 2.80\;\text{m},\quad r_0 = 0.50\;\text{m},\quad p = 6.0.
-\end{equation}
+如图 \ref{fig:p2_gain_curves}(b) 所示，$J_{\text{gain}}$ 在网格内部非边界点 $(\beta=0.60\text{ m}^{-1},\,r_{\max}=2.80\text{ m})$ 处取得最高分 $1.62$。为检验该参数选择是否依赖式 (\ref{eq:gain_score}) 的人工权重设定，开展两项独立检验：（1）对全部 8 项权重系数独立施加 $\pm 30\%$ 与 $\pm 50\%$ 均匀随机扰动各 2000 次，精确命中 $(0.60,2.80)$ 的比例分别达 \textbf{$88.8\%$} 与 \textbf{$74.8\%$}，全部扰动解集上 $\text{SCR}_B$ 与 $\text{CNR}_B$ 极差仅 $1.92\text{ dB}$ 与 $1.74\text{ dB}$；（2）在物理无过冲约束（$R_{BA}\le 4.0\text{ dB}, \Delta\text{SLL}_A\le 7.0\text{ dB}, \text{Noise}_{\text{far}}\le -23.0\text{ dB}$）下采用零人工权重的四指标标准化等权 Z-score 准则，最优点落于 $(0.60\text{ m}^{-1}, 2.95\text{ m})$，与主解仅差一步 $r_{\max}$ 网格间距，证实寻优结论稳健。
 
-为保证与滑动窗自适应增益（AGC）基线公平对照，先由全阵迹功率经 $0.30\text{ m}$ 汉宁窗平滑求得局部均方根包络 $\bar{a}_{\text{rms}}(r)$ 与初始逆包络增益 $G_{\text{AGC}}^{\text{raw}}(r) \propto [\max(\bar{a}_{\text{rms}}(r),\,0.05\max\bar{a}_{\text{rms}})]^{-1}$（按 $G_{\text{AGC}}^{\text{raw}}(r_0)=1$ 归一化），再对近场耦合死区 $r<r_{\text{dz}}=0.25\text{ m}$ 施加 $\le 1.0$ 钳制，并在 $[0.25,0.35]\text{ m}$ 施加升余弦平滑过渡：
-\begin{equation}
-    G_{\text{AGC}}(r) = \begin{cases}
-        \min\bigl(G_{\text{AGC}}^{\text{raw}}(r),\,1\bigr), & r < 0.25\;\text{m}, \\
-        \bigl(1-w_{\text{tr}}(r)\bigr)\min\bigl(G_{\text{AGC}}^{\text{raw}}(r),\,1\bigr) + w_{\text{tr}}(r)G_{\text{AGC}}^{\text{raw}}(r), & 0.25 \le r \le 0.35\;\text{m}, \\
-        G_{\text{AGC}}^{\text{raw}}(r), & r > 0.35\;\text{m},
-    \end{cases}
-    \label{eq:agc_smooth}
-\end{equation}
-其中 $w_{\text{tr}}(r)=\tfrac{1}{2}\bigl[1-\cos(\pi(r-0.25)/0.10)\bigr]$。全部二维图件均按目标区 $y\ge 20\text{ cm}$ 统一归一化并静音 $y<15\text{ cm}$ 近场耦合死区。
+作为对照基线，滑动窗自适应增益（AGC）由全阵迹功率经 $0.30\text{ m}$ 汉宁窗平滑求逆包络并按 $G_{\text{AGC}}(r_0)=1$ 归一化，同时在近场天线耦合区 $r<0.25\text{ m}$ 限幅为 $\le 1.0$（经 $[0.25,0.35]\text{ m}$ 升余弦平滑衔接）以免放大残余直波噪声。全部二维成像图件统一按目标区 $y\ge 20\text{ cm}$ 峰值归一化并屏蔽 $y<15\text{ cm}$ 近场耦合带。
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.96\textwidth]{fig1_gain_curves_comparison.png}
-    \caption{不同远距增益补偿曲线对比（含平滑过渡死区钳制 AGC，左）与固定 $\gamma=1.0, r_{\text{cut}}=1.0\text{ m}$ 的综合目标内点寻优响应面（右）}
+    \caption{四种距离增益补偿函数曲线对比（左）与固定 $\gamma=1.0, r_{\text{cut}}=1.0\text{ m}$ 的 $(\beta,r_{\max})$ 网格寻优响应面（右）}
     \label{fig:p2_gain_curves}
 \end{figure}
 
-第 4 行 $0.5\text{ cm}$ 网格定量消融见表 \ref{tab:p2_ablation} 与图 \ref{fig:p2_ablation_2d}：
-\begin{itemize}
-    \item \textbf{全局性能均衡}：物理三元增益使第 4 行 CF-BP 的 $\text{SCR}_B$ 达 \textbf{$20.60\text{ dB}$}（较无增益提高 $+4.49\text{ dB}$）、$\text{CNR}_B$ 达 \textbf{$16.83\text{ dB}$}（提高 $+4.42\text{ dB}$），被遮挡后墙相对前墙提升 $+16.81\text{ dB}$，远端噪底保持在 $-24.33\text{ dB}$；
-    \item \textbf{与平滑 AGC 的性能权衡}：AGC 因局域功率自适应在阴影单点峰值比 $\text{SCR}_{B,\text{occ}}$ 上高出 $+1.01\text{ dB}$（$2.25$ vs $1.24\text{ dB}$），但在前后墙平衡（$B/A=0.349$ vs $1.520$）、全局 $\text{SCR}_B$（低 $4.76\text{ dB}$）、$\text{CNR}_B$（低 $5.19\text{ dB}$）、阴影对比度 $\text{CNR}_{B,\text{occ}}$（$-13.53$ vs $-6.61\text{ dB}$）及远端噪底（恶化 $+6.04\text{ dB}$）方面均弱于物理三元增益；
-    \item \textbf{全时域 SVD 与 $5\text{ ns}$ 截断对照}：若在 $t_{\text{dw}}+5\text{ ns}$ 处截断空场基底，未扣硬件尾波会导致原始 B-scan 腔体尾波 RMS 仍达后墙幅值的 $1.45\times$；恢复全时域一阶 SVD 后该比值降至 $0.77\times$，并同步改善后墙拟合与下游三维指标。
-\end{itemize}
+第 4 行 $0.5\text{ cm}$ 步长定量消融对比见表 \ref{tab:p2_ablation} 与图 \ref{fig:p2_ablation_2d}：分段参数化增益使 CF-BP 的 $\text{SCR}_B$ 达 \textbf{$20.60\text{ dB}$}（较无增益提高 $+4.49\text{ dB}$）、$\text{CNR}_B$ 达 \textbf{$16.83\text{ dB}$}（提高 $+4.42\text{ dB}$），远端噪底保持 $-24.33\text{ dB}$；滑动窗 AGC 虽因局域功率拉平在遮挡单点比 $\text{SCR}_{B,\text{occ}}$ 上高出 $1.01\text{ dB}$，但同步抬升了空腔虚像与远端噪底，使全局 $\text{SCR}_B$ 低 $4.76\text{ dB}$、$\text{CNR}_B$ 低 $5.19\text{ dB}$、远端噪底恶化 $+6.04\text{ dB}$。此外，若在 $t_{\text{dw}}+5\text{ ns}$ 处截断空场 SVD 基底，未扣除的硬件尾波会使原始 BP 腔体杂波 RMS 达后墙峰值的 $1.45\times$，恢复全时域一阶 SVD 后降至 $0.77\times$。
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{第 4 行（$z=54.5\text{ cm}$, 步长 $0.5\text{ cm}$）不同远距增益策略定量消融对比（除幅值比外其余列单位均为 $\text{dB}$）}
+\caption{第 4 行（$z=54.5\text{ cm}$，步长 $0.5\text{ cm}$）不同距离增益策略定量消融对比（除幅值比外单位均为 $\text{dB}$）}
 \label{tab:p2_ablation}
 \footnotesize\setlength{\tabcolsep}{3.8pt}
-\resizebox{\textwidth}{!}{%
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{llccccccc}
 \toprule
-成像类型 & 增益方案 & $B/A_{\text{peak}}$ (dB) & $B_{\text{occ}}/A$ (dB) & $\text{SCR}_B$ (dB) & $\text{SCR}_{B,\text{occ}}$ (dB) & $\text{CNR}_B$ (dB) & $\Delta\text{SLL}_A$ (dB) & $\text{Noise}_{\text{far}}$ (dB) \\
+成像算子 & 增益补偿方案 & $B/A_{\text{peak}}$ & $B_{\text{occ}}/A$ & $\text{SCR}_B$ & $\text{SCR}_{B,\text{occ}}$ & $\text{CNR}_B$ & $\Delta\text{SLL}_A$ & $\text{Noise}_{\text{far}}$ \\
 \midrule
 CF-BP & 无增益 ($G=1$) & $0.173$ ($-15.22$) & $0.024$ ($-32.53$) & $16.11$ & $-1.20$ & $12.41$ & $0.00$ & $-25.70$ \\
-CF-BP & 平滑死区钳制 AGC & $0.349$ ($-9.15$) & $0.073$ ($-22.74$) & $15.85$ & $2.25$ & $11.64$ & $+6.59$ & $-18.29$ \\
-CF-BP & 纯几何扩散 (SEC) & $0.924$ ($-0.69$) & $0.108$ ($-19.33$) & $18.87$ & $0.23$ & $15.10$ & $+6.70$ & $-24.35$ \\
-CF-BP & \textbf{物理三元增益} & $\mathbf{1.520}$ ($\mathbf{+3.64}$) & $\mathbf{0.164}$ ($\mathbf{-15.72}$) & $\mathbf{20.60}$ & $\mathbf{1.24}$ & $\mathbf{16.83}$ & $+6.70$ & $\mathbf{-24.33}$ \\
+CF-BP & 近场限幅滑动窗 AGC & $0.349$ ($-9.15$) & $0.073$ ($-22.74$) & $15.85$ & $2.25$ & $11.64$ & $+6.59$ & $-18.29$ \\
+CF-BP & 纯几何扩散补偿 (SEC) & $0.924$ ($-0.69$) & $0.108$ ($-19.33$) & $18.87$ & $0.23$ & $15.10$ & $+6.70$ & $-24.35$ \\
+CF-BP & \textbf{分段参数化增益 (主方案)} & $\mathbf{1.520}$ ($\mathbf{+3.64}$) & $\mathbf{0.164}$ ($\mathbf{-15.72}$) & $\mathbf{20.60}$ & $\mathbf{1.24}$ & $\mathbf{16.83}$ & $+6.70$ & $\mathbf{-24.33}$ \\
 \midrule
-BP & 无增益 / 物理三元 & $0.223 / 1.460$ & $0.103 / 0.604$ & $9.09 / 13.05$ & $2.35 / 5.39$ & $6.87 / 11.40$ & $0.00 / +4.87$ & $-16.82 / -15.47$ \\
+常规 BP & 无增益 / 分段参数化增益 & $0.223 / 1.460$ & $0.103 / 0.604$ & $9.09 / 13.05$ & $2.35 / 5.39$ & $6.87 / 11.40$ & $0.00 / +4.87$ & $-16.82 / -15.47$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.99\textwidth]{fig2_gain_ablation_2d.png}
-    \caption{四种远距增益策略下第 4 行二维 CF-BP 剖面横向并列对比（统一按 $y\ge 20\text{ cm}$ 归一化并静音 $y<15\text{ cm}$）}
+    \includegraphics[width=0.98\textwidth]{fig2_gain_ablation_2d.png}
+    \caption{四种距离增益策略下共面第 4 行二维 CF-BP 剖面成像并列对比}
     \label{fig:p2_ablation_2d}
 \end{figure}
 
-\subsection{问题 2.2：共面第 4 行二维 CF-BP、直线拟合与腔体 \texorpdfstring{$+114\text{ cm}$}{+114 cm} 馈线虚像}
-在 8 行接收阵元中，唯有第 4 行与发射阵元 $(4,4)$ 处于同一水平面（$z_4=z_t=54.5\text{ cm}$），不存在垂直离面斜距投影偏置，故作为二维重建主剖面（第 3、5 行作跨行一致性检验）。在区域 $x\in[-20,140]\text{ cm}, y\in[0,250]\text{ cm}$ 构建孔径归一化二区后向投影（BP）\upcite{solimene2014}与加权 Cauchy-Schwarz 相干因子成像（CF-BP）\upcite{li2003cf,camacho2009}：
+\subsection{问题 2.2：共面第 4 行二维 CF-BP、直线拟合与腔体馈线虚像归因}
+8 行接收阵元中唯有第 4 行与发射阵元 $(4,4)$ 共处于水平面 $z_4=z_t=54.5\text{ cm}$，无离面斜距投影偏置，故选为二维主剖面（第 3、5 行作跨行验证）。在 $x\in[-20,140]\text{ cm}, y\in[0,250]\text{ cm}$ 上构建孔径归一化二区后向投影（BP）\upcite{solimene2014}与广义相干因子成像（CF-BP）\upcite{li2003cf,camacho2009}：
 \begin{align}
-    I_{\text{BP}}(\mathbf{q}) &= \frac{\sum_{j,k} w_{j,k}(\mathbf{q})\, z_{j,k}(\mathbf{q})}{\sum_{j,k} w_{j,k}(\mathbf{q}) + \epsilon}, \qquad
-    \text{CF}(\mathbf{q}) = \frac{\left|\sum_{j,k} w_{j,k}(\mathbf{q}) z_{j,k}(\mathbf{q})\right|^2}{\left(\sum_{j,k} w_{j,k}(\mathbf{q})\right)\left(\sum_{j,k} w_{j,k}(\mathbf{q})|z_{j,k}(\mathbf{q})|^2\right) + \epsilon}, \label{eq:cfbp_2d_a} \\
-    I_{\text{CF-BP}}(\mathbf{q}) &= \text{CF}(\mathbf{q})^{0.75}\,|I_{\text{BP}}(\mathbf{q})|, \qquad
-    z_{j,k}(\mathbf{q}) = G\bigl(R_{j,k}(\mathbf{q})/2\bigr)\,\tilde{y}_{j,r,k}^{\text{MF}}(\tau_{j,k})\,\ee^{-\jj 2\pi f_s\tau_{j,k}}, \label{eq:cfbp_2d_b}
+    I_{\text{BP}}(\mathbf{q}) &= \frac{\sum_{j,k} w_{j,k}\, z_{j,k}(\mathbf{q})}{\sum_{j,k} w_{j,k} + \epsilon}, \quad
+    \text{CF}(\mathbf{q}) = \frac{\left|\sum_{j,k} w_{j,k} z_{j,k}(\mathbf{q})\right|^2}{\left(\sum_{j,k} w_{j,k}\right)\left(\sum_{j,k} w_{j,k}|z_{j,k}(\mathbf{q})|^2\right) + \epsilon}, \label{eq:cfbp_2d} \\
+    I_{\text{CF-BP}}(\mathbf{q}) &= \text{CF}(\mathbf{q})^{\eta}\,|I_{\text{BP}}(\mathbf{q})|, \quad
+    z_{j,k}(\mathbf{q}) = G\bigl(R_{j,k}(\mathbf{q})/2\bigr)\,\tilde{y}_{j,r,k}^{\text{MF}}(\tau_{j,k})\,\ee^{-\jj 2\pi f_s\tau_{j,k}}, \label{eq:cfbp_2d_z}
 \end{align}
-其中孔径权重 $w_{j,k}(\mathbf{q})=\omega_{r,k}\,w_{\text{beam}}^{(2\text{D})}(\mathbf{q})$ 融合了通道质量权重与二维半角余弦方向图窗（收发视角 $\theta_t,\theta_r$ 超过 $\theta_{\max}=48^\circ$ 时截断归零）：
-\begin{equation}
-    w_{\text{beam}}^{(2\text{D})}(\mathbf{q}) = \cos\!\left(\frac{\pi}{2}\cdot\frac{\theta_t + \theta_r}{2\theta_{\max}}\right)\cdot \mathbb{I}\bigl(\theta_t \le 48^\circ \land \theta_r \le 48^\circ\bigr), \qquad \theta_{\max} = 48^\circ.
-    \label{eq:beam_2d}
-\end{equation}
-一区相位消融表明：若省略二区解调因子 $\ee^{-\jj 2\pi f_s\tau_{j,k}}$，倾斜前墙 A 峰值在 CF-BP 下下降 \textbf{$-11.05\text{ dB}$} 且发生空间散裂；而平直后墙 B 因沿水平扫描轨迹满足驻相条件（$\partial\tau/\partial x_j\approx 0$）维持 $+0.61\text{ dB}$ 持平，叠加斜向虚像相消反而令一区 $\text{SCR}_B$ 虚增 $+10.54\text{ dB}$。
+其中相干因子指数取 $\eta=0.75$ 以兼顾杂波抑制与穿墙弱回波保留；孔径权重 $w_{j,k}=\omega_{r,k}\allowbreak\cos\bigl[\frac{\pi(\theta_t+\theta_r)}{4\theta_{\max}}\bigr]\allowbreak\cdot\mathbb{I}(\theta_t,\theta_r\le\theta_{\max})$ 融合通道质量权重与水平面半角余弦方向图窗（$\theta_{\max}=48^\circ$）。一区相位消融验证显示：若删去式 (\ref{eq:cfbp_2d_z}) 中的二区解调因子 $\ee^{-\jj 2\pi f_s\tau_{j,k}}$，倾斜前墙 A 峰值骤降 \textbf{$-11.05\text{ dB}$} 并发生散裂；而水平后墙 B 因沿 $x$ 扫描满足水平驻相条件（$\partial\tau/\partial x_j\approx 0$）维持 $+0.61\text{ dB}$，叠加斜向虚像相消反而令一区 $\text{SCR}_B$ 表观虚增 $+10.54\text{ dB}$。
 
-在无偏 $|I_{\text{BP}}|$ 脊线上执行 RANSAC 与加权总最小二乘（WTLS）直线拟合，跨行一致性见表 \ref{tab:p2_wall_fit}。第 4 行与第 3 行还原的前墙 A 倾角分别为 $12.24^\circ$ 与 $13.22^\circ$（较标称 $13.20^\circ$ 偏 $-0.96^\circ$ 与 $+0.02^\circ$），后墙 B 倾角为 $-0.92^\circ$ 与 $-0.03^\circ$；第 5 行因离面 $\Delta z=-7\text{ cm}$ 产生近距斜距投影微偏（$-2.47^\circ$），印证了二维主选共面第 4 行及三维采用全阵列合成孔径的必要性。
+在 $|I_{\text{BP}}|$ 脊点上执行 RANSAC 与加权总最小二乘（WTLS）正交距离直线拟合，结果列于表 \ref{tab:p2_wall_fit}。共面第 4 行与第 3 行还原的前墙 A 倾角分别为 $12.24^\circ$ 与 $13.22^\circ$（较标称值 $13.20^\circ$ 差 $-0.96^\circ$ 与 $+0.02^\circ$），后墙 B 倾角为 $-0.92^\circ$ 与 $-0.03^\circ$；第 5 行因离面高差 $\Delta z=-7\text{ cm}$ 在近场产生 $-2.47^\circ$ 斜距投影微偏，印证了二维主选共面第 4 行与三维引入全阵列孔径的物理必要性。
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{第 4 行（共面主剖面）与第 3、5 行前后墙 WTLS+RANSAC 直线拟合跨行一致性}
+\caption{第 4 行（共面主剖面）与第 3、5 行前后墙 WTLS+RANSAC 直线拟合一致性（长度单位：$\text{cm}$）}
 \label{tab:p2_wall_fit}
-\footnotesize\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{ccccccccc}
+\footnotesize\setlength{\tabcolsep}{3.8pt}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lccccccc}
 \toprule
-行号 & $z$ (cm) & 前墙 A 直线 $y=kx+b$ & $\theta_A$ (偏差) & 墙 A 端点 (cm) & RMSE & 后墙 B 直线 $y=kx+b$ & $\theta_B$ & RMSE \\
+剖面行 ($z$) & 前墙 A 直线 $y=kx+b$ & 倾角 $\theta_A$ (误差) & 墙 A 端点 & $\text{RMSE}_A$ & 后墙 B 直线 $y=kx+b$ & 倾角 $\theta_B$ & $\text{RMSE}_B$ \\
 \midrule
-\textbf{第 4 行 (主)} & $54.5$ & $y=0.2170x+35.87$ & $\mathbf{12.24^\circ}$ ($-0.96^\circ$) & $(20.5,40.3)\!\to\!(111.5,60.1)$ & $1.49$ & $y=-0.0160x+207.75$ & $-0.92^\circ$ & $1.82$ \\
-第 3 行 (验) & $61.5$ & $y=0.2349x+33.65$ & $13.22^\circ$ ($+0.02^\circ$) & $(21.5,38.7)\!\to\!(110.0,59.5)$ & $1.63$ & $y=-0.0005x+204.83$ & $-0.03^\circ$ & $1.62$ \\
-第 5 行 (验) & $47.5$ & $y=0.1896x+37.29$ & $10.73^\circ$ ($-2.47^\circ$) & $(21.5,41.4)\!\to\!(111.0,58.3)$ & $1.48$ & $y=-0.0080x+207.11$ & $-0.46^\circ$ & $1.92$ \\
+\textbf{第 4 行 ($54.5$)} & $y=0.2170x+35.87$ & $\mathbf{12.24^\circ}$ ($-0.96^\circ$) & $(20.5,40.3)\!\to\!(111.5,60.1)$ & $1.49$ & $y=-0.0160x+207.75$ & $-0.92^\circ$ & $1.82$ \\
+第 3 行 ($61.5$) & $y=0.2349x+33.65$ & $13.22^\circ$ ($+0.02^\circ$) & $(21.5,38.7)\!\to\!(110.0,59.5)$ & $1.63$ & $y=-0.0005x+204.83$ & $-0.03^\circ$ & $1.62$ \\
+第 5 行 ($47.5$) & $y=0.1896x+37.29$ & $10.73^\circ$ ($-2.47^\circ$) & $(21.5,41.4)\!\to\!(111.0,58.3)$ & $1.48$ & $y=-0.0080x+207.11$ & $-0.46^\circ$ & $1.92$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-\textbf{腔体三团高亮斑的物理归因（$+114\text{ cm}$ 馈线平行虚像）}：图 \ref{fig:p2_ablation_2d} 中两墙之间的 $y\in[150,172]\text{ cm}$ 区域出现三团连线倾角 $13.74^\circ$ 的醒目亮斑，分别位于 $(-1.0,152.0)$、$(39.0,163.0)$ 与 $(69.0,169.0)\text{ cm}$。对照题图 6 实景照片，两墙之间为空旷地毯并无实体支架；将实测位置处的前墙 A（含 $+3.49\text{ cm}$ 共模法向偏移，倾角 $13.20^\circ$）沿外法向 $(-\sin 13.2^\circ,\allowbreak +\cos 13.2^\circ)$ 平移问题 1 测得的系统固有 \textbf{$+114.0\text{ cm}$ 射频馈线二次反射距离}，理论预测虚像在对应 $x$ 处恰落在 $(-1.0,151.6)$、$(39.0,161.0)$ 与 $(69.0,168.0)\text{ cm}$（位置偏差仅 $0.4\sim 2.0\text{ cm}$、平行角误差 $0.5^\circ$），经远距增益在 $y\approx 160\text{ cm}$ 处放大后清晰显现，由此实现了问题 1 测距鬼影与问题 2/3 腔体亮斑的跨场景统一解释。
+\textbf{空腔三团高亮斑的物理归因（$+114\text{ cm}$ 馈线平行虚像）}：图 \ref{fig:p2_ablation_2d} 中两墙之间 $y\in[150,172]\text{ cm}$ 处出现三团连线倾角 $13.74^\circ$ 的显著亮斑，中心位于 $(-1.0,152.0)$、$(39.0,163.0)$ 与 $(69.0,169.0)\text{ cm}$，而实验现场两墙间为空旷地面并无实体障碍物。将实测前墙 A 沿其外法向 $(-\sin 13.2^\circ,\allowbreak +\cos 13.2^\circ)$ 平移问题 1 检出的 \textbf{$+114.0\text{ cm}$ 同轴射频馈线二次反射程差}，理论虚像轨迹在对应横坐标处恰落于 $(-1.0,151.6)$、$(39.0,161.0)$ 与 $(69.0,168.0)\text{ cm}$（位置偏差仅 $0.4\sim 2.0\text{ cm}$、倾角差 $0.5^\circ$），受远距增益在 $y\approx 160\text{ cm}$ 处放大而显现，从而统一解释了测距次峰与成像空腔伪影。
 
-\subsection{穿墙阴影衰减与干砌多孔红砖全谱介电先验验证}
-在拟合前墙 A 导出的全阴影区 $x\in[25.5,106.5]\text{ cm}$ 与无截断搜索窗 $y_B\in[188,238]\text{ cm}$（补偿前边界钳位率仅 $0.6\%<5\%$）内，实测双程阴影衰减达 \textbf{$-9.41\text{ dB}$}（BP）/ \textbf{$-19.82\text{ dB}$}（CF-BP）。受有限宽斜墙边缘绕射与多径竞争影响，全阴影区单峰位置离散较大（四分位距 $\text{IQR}=24.58\text{ cm}$，全区中位数 $198.51\text{ cm}$ 较非遮挡双翼 $206.55\text{ cm}$ 反偏前 $-8.05\text{ cm}$），表明全阴影区单峰偏移不能直接反演介电常数。
+\subsection{穿墙阴影衰减与干砌多孔红砖连续介电先验验证}
+在拟合前墙 A 导出的全投影阴影区 $x\in[25.5,106.5]\text{ cm}$ 与宽搜索带 $y_B\in[188,238]\text{ cm}$（极值未受搜索边界截断，触边比例仅 $0.6\%$）内，实测后墙双程阴影衰减达 \textbf{$-9.41\text{ dB}$}（BP）/ \textbf{$-19.82\text{ dB}$}（CF-BP）。如图 \ref{fig:p2_fit_diel}(b) 所示，受有限宽斜墙两端绕射波与穿墙波相干竞争影响，全阴影区单列峰值高度离散（四分位距 $\text{IQR}=24.58\text{ cm}$，全区中位数 $198.51\text{ cm}$ 较非遮挡双翼 $206.55\text{ cm}$ 反偏前 $-8.05\text{ cm}$），表明不能直接用全阴影区中位数视位移反算介电常数。
 
-基于穿墙雷达折射时延模型\upcite{amin2011,ahmad2005}，当收发射线以局部入射角 $\theta_{\text{inc}}$ 穿透厚度 $d_A=10.5\text{ cm}$、等效介电常数为 $\varepsilon_r$ 的前墙 A 时，单程穿墙附加时延由 Snell 定律给出：
-\begin{align}
-    \Delta\tau_{\text{1way}}(\theta_{\text{inc}};\,\varepsilon_r) &= \frac{d_A}{c}\left(\sqrt{\varepsilon_r - \sin^2\theta_{\text{inc}}} - \cos\theta_{\text{inc}}\right), \label{eq:snell_delay_a} \\
-    \Delta\tau_{\text{2way}}(\mathbf{q}) &= w_{\text{hit},t}\Delta\tau_{\text{1way}}(\theta_t;\,\varepsilon_r) + w_{\text{hit},r}\Delta\tau_{\text{1way}}(\theta_r;\,\varepsilon_r), \label{eq:snell_delay_b}
-\end{align}
-其中 $w_{\text{hit},t}, w_{\text{hit},r}\in[0,1]$ 为穿墙端点平滑窗权重。为避免边缘绕射泄露并消除补偿后杂波塌陷导致的虚增，本文将真穿墙左核心区内缩至距前墙 A 左端 $\ge 15\text{ cm}$ 的 \textbf{$x\in[36,62]\text{ cm}$}，并固定采用未补偿图像的空腔杂波均方根 $\sigma_{\text{rms},0}$ 作统一分母，在真实后墙带 $y\in[196,228]\text{ cm}$ 上沿干砌多孔砖至实心湿砖先验谱 $\varepsilon_r\in\{2.0,2.5,3.0,3.5,4.0,4.5\}$ 逐点正演重聚焦，结果见表 \ref{tab:p2_diel} 与图 \ref{fig:p2_fit_diel}。结合题图 5(a)/6(a) 实景，前墙 A 为\textbf{干砌无灰缝红砖墙}，砖缝空气隙使其体等效介电常数落于 $\varepsilon_{r,\text{eff}}\approx 2.0\sim 3.0$：在 $\varepsilon_r=2.5$ 处，左核心内点 $(56.5,214.5)\text{ cm}$ 获得最高聚焦增益 \textbf{$+6.17\text{ dB}$}（区域均值同步净增 $+4.47\text{ dB}$），右半区在 $2.0\sim 2.5$ 呈温和正增益并自 $3.0$ 起转负；若强行套用实心湿砖先验 $\varepsilon_r=4.5$，则在 $d_A=10.5\text{ cm}$ 处引入近半波长过补偿相移，使左右两区均退化（$-4.13 / -1.59\text{ dB}$）。
+依据穿墙雷达折射时延模型\upcite{amin2011,ahmad2005}，当收发射线以入射角 $\theta_{\text{inc}}$ 穿透厚度 $d_A=10.5\text{ cm}$、等效介电常数为 $\varepsilon_r$ 的前墙 A 时，双程穿墙附加时延由 Snell 定律给出：
+\begin{equation}
+    \Delta\tau_{\text{2way}}(\mathbf{q};\varepsilon_r) = w_{\text{hit},t}\Delta\tau_{\text{1way}}(\theta_t;\varepsilon_r) + w_{\text{hit},r}\Delta\tau_{\text{1way}}(\theta_r;\varepsilon_r), \quad
+    \Delta\tau_{\text{1way}}(\theta;\varepsilon_r) = \frac{d_A}{c}\Bigl(\sqrt{\varepsilon_r - \sin^2\theta} - \cos\theta\Bigr),
+    \label{eq:snell_delay}
+\end{equation}
+其中 $w_{\text{hit},t},w_{\text{hit},r}\in[0,1]$ 为墙端平滑过渡权重。为隔离左端边缘绕射泄露并避免补偿后空腔杂波变化干扰信杂比分母，将真穿墙左核心区内缩至距前墙左端 $\ge 15\text{ cm}$ 的 \textbf{$x\in[36,62]\text{ cm}$}，固定未补偿图像的空腔杂波均方根 $\sigma_{\text{rms},0}$ 作统一分母，在真实后墙带 $y\in[196,228]\text{ cm}$ 上沿 $\varepsilon_r\in[1.5,4.5]$（步长 $0.25$，共 11 个先验点）执行正演重聚焦扫描，结果见图 \ref{fig:p2_fit_diel}(c) 与表 \ref{tab:p2_diel}。
 
-\begin{table}[htbp]
+扫描曲线呈现清晰的单峰聚焦特性：因实验前墙 A 为\textbf{干砌无灰缝红砖墙}，砖块孔隙与层间空气隙降低了体等效介电常数，左核心区峰值增益在 $\varepsilon_r=1.5\to 2.5$ 持续上升并在 \textbf{$\varepsilon_r=2.50$}（内点 $(56.5,214.5)\text{ cm}$）达到单峰最大值 \textbf{$+6.17\text{ dB}$}（区域均值净增 $+4.47\text{ dB}$）；同时需客观指出，右半阴影区 $[66,98]\text{ cm}$ 因前墙右端更深（$y\approx 58\text{ cm}$）且紧邻右边界绕射源，仅在 $\varepsilon_r\in[1.5,2.75]$ 呈正增益，自 $\varepsilon_r\ge 3.0$ 起因无穿墙延时的绕射分量被过度相移而转为负增益（$-0.72\sim -1.59\text{ dB}$）；当套用实心湿砖经验值 $\varepsilon_r=4.5$ 时，过补偿近半波长使左右两区峰值与均值全面退化（左核心 $-4.13\text{ dB}$、均值 $-7.25\text{ dB}$）。由此交叉证实前墙体等效介电常数落于 $\varepsilon_{r,\text{eff}}\approx 2.25\sim 2.75$（代表值 $2.5$）。由于全局平面拟合可充分利用两侧高信噪比无遮挡双翼，主链路墙面几何重建仍采用无分段折射畸变的自由空间 BP 脊点。
+
+\begin{table}[!htbp]
 \centering
-\caption{真内部区（$y\in[196,228]\text{ cm}$）干砌多孔砖至实心湿砖全谱先验介电补偿验证（固定未补偿杂波分母 $\sigma_{\text{rms},0}$）}
+\caption{后墙真内部带（$y\in[196,228]\text{ cm}$）干砌多孔砖至实心砖先验介电补偿代表点定量结果（固定杂波分母 $\sigma_{\text{rms},0}$）}
 \label{tab:p2_diel}
-\footnotesize\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
+\footnotesize\setlength{\tabcolsep}{3.8pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{cccccc}
 \toprule
-先验 $\varepsilon_r$ & 左核心 $[36,62]$ 峰位 (cm) & 左核心 CF 增益 (固定 SCR) & 左核心均值变化 & 右半 $[66,98]$ CF 增益 / 均值 & 全区 $\text{CNR}_{B,\text{occ}}$ \\
+先验 $\varepsilon_r$ & 左核心 $[36,62]$ 峰位 (cm) & 左核心峰值增益 (固定 SCR) & 左核心均值变化 & 右半 $[66,98]$ 峰值 / 均值变化 & 全阴影 $\text{CNR}_{B,\text{occ}}$ \\
 \midrule
-$2.0$ & $(41.0, 213.5)$ & $+5.55\text{ dB}$ ($-0.10\!\to\!+5.45$) & $+7.76\text{ dB}$ & $+8.82 / +2.19\text{ dB}$ & $+6.43\text{ dB}$ \\
-$\mathbf{2.5}$ \textbf{(干砌砖)} & $\mathbf{(56.5, 214.5)}$ & $\mathbf{+6.17\text{ dB}}$ ($-0.10\!\to\!+6.07$) & $\mathbf{+4.47\text{ dB}}$ & $+3.21 / +0.83\text{ dB}$ & $\mathbf{+4.33\text{ dB}}$ \\
-$3.0$ & $(57.0, 212.5)$ & $+4.19\text{ dB}$ ($-0.10\!\to\!+4.09$) & $-1.28\text{ dB}$ & $-0.72 / -4.77\text{ dB}$ & $-0.94\text{ dB}$ \\
-$3.5$ & $(39.0, 213.5)$ & $-0.70\text{ dB}$ ($-0.10\!\to\!-0.80$) & $-1.29\text{ dB}$ & $-1.15 / -6.35\text{ dB}$ & $-4.51\text{ dB}$ \\
-$4.0$ & $(40.5, 211.5)$ & $-4.45\text{ dB}$ ($-0.10\!\to\!-4.55$) & $-3.87\text{ dB}$ & $-0.85 / -6.85\text{ dB}$ & $-8.11\text{ dB}$ \\
-$\mathbf{4.5}$ \textbf{(实心砖)} & $(55.0, 211.5)$ & $\mathbf{-4.13\text{ dB}}$ ($-0.10\!\to\!-4.23$) & $\mathbf{-7.25\text{ dB}}$ & $\mathbf{-1.59 / -8.45\text{ dB}}$ & $-8.41\text{ dB}$ \\
+$1.50$ & $(36.0, 214.5)$ & $+1.04\text{ dB}$ ($-0.10\!\to\!+0.94$) & $+1.40\text{ dB}$ & $+3.49 / -3.58\text{ dB}$ & $-0.01\text{ dB}$ \\
+$2.00$ & $(41.0, 213.5)$ & $+5.55\text{ dB}$ ($-0.10\!\to\!+5.45$) & $+7.76\text{ dB}$ & $+8.82 / +2.19\text{ dB}$ & $+6.43\text{ dB}$ \\
+$\mathbf{2.50}$ \textbf{(干砌砖峰)} & $\mathbf{(56.5, 214.5)}$ & $\mathbf{+6.17\text{ dB}}$ ($\mathbf{-0.10\!\to\!+6.07}$) & $\mathbf{+4.47\text{ dB}}$ & $+3.21 / +0.83\text{ dB}$ & $\mathbf{+4.33\text{ dB}}$ \\
+$2.75$ & $(56.5, 213.5)$ & $+5.89\text{ dB}$ ($-0.10\!\to\!+5.79$) & $+1.08\text{ dB}$ & $+2.04 / -2.10\text{ dB}$ & $+1.84\text{ dB}$ \\
+$3.00$ & $(57.0, 212.5)$ & $+4.19\text{ dB}$ ($-0.10\!\to\!+4.09$) & $-1.28\text{ dB}$ & $-0.72 / -4.77\text{ dB}$ & $-0.94\text{ dB}$ \\
+$3.50$ & $(39.0, 213.5)$ & $-0.70\text{ dB}$ ($-0.10\!\to\!-0.80$) & $-1.29\text{ dB}$ & $-1.15 / -6.35\text{ dB}$ & $-4.51\text{ dB}$ \\
+$\mathbf{4.50}$ \textbf{(实心砖)} & $(55.0, 211.5)$ & $\mathbf{-4.13\text{ dB}}$ ($-0.10\!\to\!-4.23$) & $\mathbf{-7.25\text{ dB}}$ & $\mathbf{-1.59 / -8.45\text{ dB}}$ & $-8.41\text{ dB}$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.96\textwidth]{fig5_wall_fitting_and_dielectric_shadow.png}
-    \caption{前后墙 WTLS+RANSAC 直线拟合与干砌多孔砖 ($\varepsilon_r=2.5$) / 实心湿砖 ($\varepsilon_r=4.5$) 双先验阴影脊线剖面}
+    \includegraphics[width=0.97\textwidth]{fig5_wall_fitting_and_dielectric_shadow.png}
+    \caption{前后墙 WTLS+RANSAC 直线拟合（a）、后墙脊线位置剖面（b）及 $\varepsilon_r\in[1.5,4.5]$ 连续先验扫描聚焦增益曲线（c）}
     \label{fig:p2_fit_diel}
 \end{figure}
 \FloatBarrier
@@ -623,233 +635,241 @@ $\mathbf{4.5}$ \textbf{(实心砖)} & $(55.0, 211.5)$ & $\mathbf{-4.13\text{ dB}
 \section{问题 3：全阵列 GPU 加速三维成像与空间目标定位}
 
 \subsection{孔径归一化三维二区 CF-BP 统一模型与理论分辨率界}
-利用全部 63 路接收阵元的二维实孔径（水平 $52.5\text{ cm}$、竖直 $L_z=49.0\text{ cm}$）及水平合成孔径（墙体 $L_x=160\text{ cm}$、金属 $L_x=130\text{ cm}$），在精确命中发射共面层 $z=54.5\text{ cm}$ 的三维体素网格 $z\in[20.5,80.5]\text{ cm}$（步长 $2.0\text{ cm}$，$x,y$ 步长 $1.5\text{ cm}$）上建立与问题 2 同构的三维二区 CF-BP 重建模型：
-\begin{align}
-    V_{\text{BP}}(\mathbf{v}) &= \frac{\sum_{j,i} w_{j,i}(\mathbf{v})\, z_{j,i}(\mathbf{v})}{\sum_{j,i} w_{j,i}(\mathbf{v}) + \epsilon}, \qquad
-    V_{\text{CF}}(\mathbf{v}) = \text{CF}(\mathbf{v})^{\eta}\,|V_{\text{BP}}(\mathbf{v})|\,m_{\text{cov}}(\mathbf{v}), \label{eq:cfbp_3d} \\
-    m_{\text{cov}}(\mathbf{v}) &= \min\!\left(1,\;\frac{N_{\text{act}}(\mathbf{v})}{\max(1,\, 0.05 M)}\right), \qquad M = 63 J. \label{eq:mcov_3d}
-\end{align}
-其中覆盖度掩膜 $m_{\text{cov}}(\mathbf{v})$ 仅在 $V_{\text{CF}}$ 中施加一次（$N_{\text{act}}(\mathbf{v})$ 为满足 $w_{\text{ang}}>10^{-6}$ 的有效收发通道数），保证 $\text{CF}(\mathbf{v})$ 保持标准加权 Cauchy-Schwarz 形式；墙体场景取 $\eta=0.75$，金属强散射场景取 $\eta=0.80$。三维孔径权重 $w_{j,i}(\mathbf{v})=\omega_i\,w_{\text{ang}}^{(3\text{D})}(\mathbf{v})$ 中，三维 Vivaldi 方向图权重融合了在 $\cos\theta_{\text{eff}}=\min(\cos\theta_t,\cos\theta_r)$ 上施加的 $50^\circ\sim 65^\circ$ 升余弦滚降窗与 $(\cos\theta_t\cos\theta_r)^{0.25}$ 方向性增益（视角超 $65^\circ$ 截断归零）：
-\begin{align}
-    w_{\text{ang}}^{(3\text{D})}(\mathbf{v}) &= \frac{1-\cos(\pi\xi)}{2}\cdot(\cos\theta_t\cos\theta_r)^{0.25}\cdot\mathbb{I}\bigl(y>0 \land \cos\theta_{\text{eff}}\ge \cos 65^\circ\bigr), \label{eq:beam_3d_a} \\
-    \xi &= \operatorname{clip}\!\left(\frac{\cos\theta_{\text{eff}}-\cos 65^\circ}{\cos 50^\circ-\cos 65^\circ},\,0,\,1\right). \label{eq:beam_3d_b}
-\end{align}
-该模型基于 PyTorch CUDA 双精度累加器实现（与 CPU 回退数值误差 $<10^{-4}$），墙体 56 万体素重建耗时约 $8.8\text{ s}$，金属 46 万体素耗时约 $6.5\text{ s}$。
+综合全部 63 路接收阵元的二维实孔径（水平 $52.5\text{ cm}$、竖直 $L_z=49.0\text{ cm}$）与水平扫描合成孔径（墙体 $L_x=160\text{ cm}$、金属 $L_x=130\text{ cm}$），在覆盖发射共面层 $z=54.5\text{ cm}$ 的三维体素网格 $z\in[20.5,80.5]\text{ cm}$（竖直步长 $2.0\text{ cm}$，$x,y$ 步长 $1.5\text{ cm}$）上建立三维孔径归一化二区 CF-BP 模型：
+\begin{equation}
+    V_{\text{BP}}(\mathbf{v}) = \frac{\sum_{j,i} w_{j,i}(\mathbf{v})\, z_{j,i}(\mathbf{v})}{\sum_{j,i} w_{j,i}(\mathbf{v}) + \epsilon}, \qquad
+    V_{\text{CF}}(\mathbf{v}) = \text{CF}(\mathbf{v})^{\eta}\,|V_{\text{BP}}(\mathbf{v})|\,m_{\text{cov}}(\mathbf{v}),
+    \label{eq:cfbp_3d}
+\end{equation}
+其中有效孔径覆盖掩膜 $m_{\text{cov}}(\mathbf{v})=\min\bigl(1,\,N_{\text{act}}(\mathbf{v})/\max(1,0.05M)\bigr)$（$M=63J$）用于抑制视场边缘低覆盖伪影，墙体场景取 $\eta=0.75$，金属强点散射场景取 $\eta=0.80$。因三维空间离面射线兼跨 Vivaldi 天线 E 面与 H 面，三维孔径权重 $w_{j,i}(\mathbf{v})=\omega_i w_{\text{ang}}^{(3\text{D})}(\mathbf{v})$ 以有效余弦视角 $\cos\theta_{\text{eff}}=\min(\cos\theta_t,\cos\theta_r)$ 在 $50^\circ\sim 65^\circ$ 施加升余弦滚降（相对式 (\ref{eq:cfbp_2d}) 纯水平剖面的 $48^\circ$ 适度放宽以保留上下边缘行俯仰孔径）：
+\begin{equation}
+    w_{\text{ang}}^{(3\text{D})}(\mathbf{v}) = \frac{1-\cos(\pi\xi)}{2}\cdot(\cos\theta_t\cos\theta_r)^{0.25}\cdot\mathbb{I}\bigl(y>0 \land \cos\theta_{\text{eff}}\ge \cos 65^\circ\bigr),
+    \label{eq:beam_3d}
+\end{equation}
+其中归一化滚降宗量 $\xi = \operatorname{clip}\bigl((\cos\theta_{\text{eff}}-\cos 65^\circ)/(\cos 50^\circ-\cos 65^\circ),\,0,\,1\bigr)$。基于 PyTorch CUDA 双精度累加实现后，墙体 56 万体素与金属 46 万体素三维重建分别耗时约 $8.8\text{ s}$ 与 $6.5\text{ s}$。
 
-由 $B=1.4\text{ GHz}$ 与 $\lambda_c=9.993\text{ cm}$，可得系统理论分辨率界：距离向 $\Delta y=c/(2B)=10.71\text{ cm}$（汉明窗展宽至 $14.24\text{ cm}$）；墙体参考距 $y=1.50\text{ m}$ 处方位/高度向分别为 $\Delta x=4.68\text{ cm}$、$\Delta z=30.59\text{ cm}$；金属铲（$0.80\text{ m}$）与金属柱（$1.45\text{ m}$）处分别为 $\Delta x=3.07 / 5.57\text{ cm}$、$\Delta z=16.32 / 29.57\text{ cm}$。受固定发射高度 $z_t=54.5\text{ cm}$ 约束，光滑竖直目标的 SIMO 镜面反射覆盖高程带为 $z_{\text{spec}}=(z_t+z_r)/2\in[40.5,65.0]\text{ cm}$。
+由带宽 $B=1.4\text{ GHz}$ 与中心波长 $\lambda_c=9.993\text{ cm}$，系统距离向瑞利分辨率界为 $\Delta y=c/(2B)=10.71\text{ cm}$；墙体参考距 $y=1.50\text{ m}$ 处水平与竖直分辨率界分别为 $\Delta x=4.68\text{ cm}$、$\Delta z=30.59\text{ cm}$；金属铲（$0.80\text{ m}$）与金属柱（$1.45\text{ m}$）处分别为 $\Delta x=3.07 / 5.57\text{ cm}$、$\Delta z=16.32 / 29.57\text{ cm}$。受单发高度 $z_t=54.5\text{ cm}$ 约束，光滑竖直界面的 SIMO 镜面反射覆盖高程带为 $z_{\text{spec}}=(z_t+z_r)/2\in[40.5,65.0]\text{ cm}$。
 
-\subsection{问题 3.1：墙体场景无偏三维平面重建与 3D vs 2D 统一口径对比}
-墙体三维重建直接复用问题 2 增益参数（$\gamma=1.0, \beta=0.60\text{ m}^{-1}, r_{\max}=2.80\text{ m}$）。由于相干因子在阵面上下边缘衰减较快、易对脊点引入虚假竖直偏角，三维墙体脊点云一律从\textbf{纯去增益 $|V_{\text{BP}}|/G(y)$} 中提取，再经 MSAC-RANSAC 与加权 SVD 拟合空间平面，结果汇总于表 \ref{tab:p3_wall_planes}、图 \ref{fig:p3_wall_3d} 与图 \ref{fig:p3_wall_multi}。
+\subsection{问题 3.1：墙体场景无偏三维平面重建与 3D vs 2D 同口径对比}
+墙体三维重建直接复用问题 2 增益参数（$\gamma=1.0, \beta=0.60\text{ m}^{-1}, r_{\max}=2.80\text{ m}$）。由于相干因子在竖直孔径上下边缘随有效重叠阵元减少而自然衰减，若在 $V_{\text{CF}}$ 上取峰易拉窄有效高程臂长并引入虚假倾角，因此三维墙面脊点云统一在去增益幅度场 $|V_{\text{BP}}|/G(y)$ 上提取，再经 MSAC-RANSAC 与加权奇异值分解拟合空间平面，结果见表 \ref{tab:p3_wall_planes}、图 \ref{fig:p3_wall_3d} 与图 \ref{fig:p3_wall_multi}。
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{问题 3.1 墙体场景无偏三维空间平面重建参数汇总（坐标与距离单位：$\text{cm}$）}
+\caption{问题 3.1 墙体场景三维空间平面重建参数汇总（坐标与距离单位：$\text{cm}$）}
 \label{tab:p3_wall_planes}
-\footnotesize\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
+\footnotesize\setlength{\tabcolsep}{3.8pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{lcccccc}
 \toprule
-墙体目标 & 三维平面方程 $ax+by+cz+d=0$ & 竖直偏角 $\theta_z$ & 方位角 $\alpha_{xy}$ & $z=54.5$ 端线端点 & 高度覆盖 $z$ & RMSE / 内点占比 \\
+墙体目标 & 三维平面方程 $ax+by+cz+d=0$ & 竖直偏角 $\theta_z$ & 方位角 $\alpha_{xy}$ & $z=54.5$ 截面端线 & 覆盖高程 $z$ & RMSE / 内点率 \\
 \midrule
-\textbf{前墙 A} & $-0.2115x+0.9772y-0.0196z-32.09=0$ & $\mathbf{1.12^\circ}$ & $\mathbf{12.21^\circ}$ & $(20.5,38.37)\!\to\!(110.5,57.85)$ & $[32.5,74.5]$ & $2.05$ ($73.5\%$) \\
-\textbf{后墙 B} & $-0.0023x+0.9999y+0.0158z-205.10=0$ & $\mathbf{0.90^\circ}$ & $\mathbf{0.13^\circ}$ & $(-20.0,204.22)\!\to\!(140.5,204.59)$ & $[24.5,74.5]$ & $1.94$ ($\mathbf{84.8\%}$) \\
+\textbf{前墙 A} & $-0.2115x+0.9772y-0.0196z-32.09=0$ & $\mathbf{1.12^\circ}$ & $\mathbf{12.21^\circ}$ & $(20.5,38.4)\!\to\!(110.5,57.9)$ & $[32.5,74.5]$ & $2.05$ ($73.5\%$) \\
+\textbf{后墙 B} & $-0.0023x+0.9999y+0.0158z-205.10=0$ & $\mathbf{0.90^\circ}$ & $\mathbf{0.13^\circ}$ & $(-20.0,204.2)\!\to\!(140.5,204.6)$ & $[24.5,74.5]$ & $1.94$ ($\mathbf{84.8\%}$) \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.72\textwidth]{wall_3d_scatter_planes.png}
-    \caption{墙体三维脊点云提取与 RANSAC 空间平面重建（蓝色倾斜前墙 A、红色竖直后墙 B 及其遮挡阴影缺口）}
+    \includegraphics[width=0.64\textwidth]{wall_3d_scatter_planes.png}
+    \caption{墙体三维脊点云提取与 RANSAC 空间平面重建（蓝色倾斜前墙 A、红色竖直后墙 B 及遮挡阴影缺口）}
     \label{fig:p3_wall_3d}
 \end{figure}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.96\textwidth]{wall_3d_multiview.png}
-    \caption{墙体全阵列 3D CF-BP 多视角正交切片（含精确 $z=54.5\text{ cm}$ 共面层、无遮挡翼区与 $x=35.5\text{ cm}$ 遮挡区双 $yOz$ 纵剖面及墙 A $+114\text{ cm}$ 馈线虚像标注）}
+    \includegraphics[width=0.97\textwidth]{wall_3d_multiview.png}
+    \caption{墙体全阵列 3D CF-BP 多视角正交切片（含 $z=54.5\text{ cm}$ 共面层、双 $yOz$ 纵剖面及 $+114\text{ cm}$ 馈线虚像标注）}
     \label{fig:p3_wall_multi}
 \end{figure}
 
-前墙 A 与后墙 B 的竖直偏角均稳定在 $1.2^\circ$ 以内（分别为 $1.12^\circ$ 与 $0.90^\circ$），前墙方位角 $12.21^\circ$ 与问题 2 第 4 行（$12.24^\circ$）仅差 $0.03^\circ$；三维阴影衰减达 $-20.68\text{ dB}$，其左半阴影区（$x\in[25.5,65.5]\text{ cm}$）中位数延迟 $+7.68\text{ cm}$ 对应等效 $\varepsilon_r=2.97$，与问题 2 干砌多孔红砖先验扫描结论（$2.5\sim 3.0$）相互印证。在共面层 $z=54.5\text{ cm}$ 上采用与问题 2 完全一致的评价窗口开展 3D 与 2D 及一区相位消融对比（图 \ref{fig:p3_wall_cmp}）：
+前墙 A 与后墙 B 的竖直偏角均在 $1.2^\circ$ 以内（$1.12^\circ$ 与 $0.90^\circ$），前墙方位角 $12.21^\circ$ 与二维第 4 行结果（$12.24^\circ$）高度一致（仅差 $0.03^\circ$）；三维阴影衰减为 $-20.68\text{ dB}$，左半阴影区（$x\in[25.5,65.5]\text{ cm}$）中位数延迟 $+7.68\text{ cm}$ 折算等效 $\varepsilon_r=2.97$，与问题 2 连续先验扫描结论相互印证。在 $z=54.5\text{ cm}$ 共面层采用统一评价窗口开展 3D、2D 与一区相位消融对比（图 \ref{fig:p3_wall_cmp}）：
 \begin{itemize}
-    \item \textbf{3D 全阵列抑制离面杂波}：$\text{SCR}_A$ 由 2D 的 $34.39\text{ dB}$ 提高至 \textbf{$40.18\text{ dB}$}（$+5.79\text{ dB}$）；$\text{SCR}_B$ 由 $21.23\text{ dB}$ 提至 \textbf{$23.75\text{ dB}$}（$+2.52\text{ dB}$）；$\text{CNR}_B$ 由 $6.66$（$16.47\text{ dB}$，与问题 2 的 $16.83\text{ dB}$ 仅差 $0.37\text{ dB}$）提高至 \textbf{$11.09$（$20.90\text{ dB}$）}，线性对比度净增 \textbf{$+66.6\%$}（$+4.43\text{ dB}$）；
-    \item \textbf{沿拟合前墙窄带的一区消融}：沿前墙 A 紧贴窄带（$|y-y_A(x)|\le 6\text{ cm}$）评估，一区相位假设使前墙主峰下降 \textbf{$-19.76\text{ dB}$}，沿墙 $\text{SCR}_A$ 由 $40.18\text{ dB}$ 降至 \textbf{$20.03\text{ dB}$}（固定二区杂波分母时为 $19.27\text{ dB}$）。需要指出，若在宽区域盲取最大值，一区假设下的失焦旁瓣角斑会漂移至墙外 $30\text{ cm}$ 处的 $(140.5,43.5)\text{ cm}$（图 \ref{fig:p3_wall_cmp} 右图右下角），且平直后墙 B 因水平驻相条件导致一区 $\text{SCR}_B$ 虚增 $+20.91\text{ dB}$。
+    \item \textbf{全阵列三维孔径增益}：$\text{SCR}_A$ 由二维单行的 $34.39\text{ dB}$ 提升至 \textbf{$40.18\text{ dB}$}（$+5.79\text{ dB}$）；$\text{SCR}_B$ 由 $21.23\text{ dB}$ 提升至 \textbf{$23.75\text{ dB}$}（$+2.52\text{ dB}$）；$\text{CNR}_B$ 由 $16.47\text{ dB}$ 提升至 \textbf{$20.90\text{ dB}$}（线性对比度净增 $+66.6\%$）。
+    \item \textbf{沿墙窄带一区相位消融}：沿拟合前墙窄带（$|y-y_A(x)|\le 6\text{ cm}$）评估，一区相位假设令前墙主峰暴跌 \textbf{$-19.76\text{ dB}$}、沿墙 $\text{SCR}_A$ 由 $40.18\text{ dB}$ 跌至 \textbf{$20.03\text{ dB}$}（固定二区杂波分母时为 $19.27\text{ dB}$）；其失焦旁瓣漂移至墙外 $(140.5,43.5)\text{ cm}$ 形成伪角斑，而平直后墙 B 因水平驻相条件与斜虚像相消使一区 $\text{SCR}_B$ 虚增 $+20.91\text{ dB}$。
 \end{itemize}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.96\textwidth]{wall_3d_vs_2d_comparison.png}
-    \caption{共面层 $z=54.5\text{ cm}$ 上 2D 单行、3D 全阵列与 3D 一区相位消融对比（统一静音 $y<15\text{ cm}$）}
+    \includegraphics[width=0.97\textwidth]{wall_3d_vs_2d_comparison.png}
+    \caption{共面层 $z=54.5\text{ cm}$ 上 2D 单行、3D 全阵列与 3D 一区相位消融对比}
     \label{fig:p3_wall_cmp}
 \end{figure}
 \FloatBarrier
 
-\subsection{问题 3.2：金属目标自由空间三维定位、对称截断分类与双扩 FISTA}
-金属场景包含 $J=27$ 组有效站位（$x_j=5(j-1)\text{ cm}$）。由于目标前方无墙体遮挡，在统一增益函数族内令 $\beta=0$，采用纯自由空间扩散与远距软限幅增益 $G_{\text{metal}}(r)=(r_{\text{eff}}/0.50)^{1.50}/(1+(r_{\text{eff}}/2.45)^6)$。全阵列 3D CF-BP 多视角切片如图 \ref{fig:p3_metal_multi} 所示：对比 $z=40.5\text{ cm}$ 与 $z=62.5\text{ cm}$ 两层水平切片可见，金属铲在高层 $z=62.5\text{ cm}$ 处已基本消失，而贯通竖直金属柱仍保持清晰亮点；下排 $yOz$ 纵剖面与前景 $xOz$ 正视投影直观展示了两目标的高程展布及金属铲下方向砖托区延伸的微弱次散射。
+\subsection{问题 3.2：金属目标三维定位、零训练物理判别与双轴外扩 FISTA}
+金属场景包含 $J=27$ 个有效扫描站位（$x_j=5(j-1)\text{ cm}$）。因前景目标无穿墙损耗，在式 (\ref{eq:gain_model}) 中置 $\beta=0$，采用纯自由空间扩散与软限幅增益 $G_{\text{metal}}(r)=(r_{\text{eff}}/0.50)^{1.50}/(1+(r_{\text{eff}}/2.45)^6)$。三维多视角切片如图 \ref{fig:p3_metal_multi} 所示：在高层 $z=62.5\text{ cm}$ 水平切片中，有限高的金属铲已基本消失，而贯通竖直金属柱仍保持强聚焦亮点；纵剖面清晰呈现两目标高程展布及金属铲底部红砖托架的微弱次散射。
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.90\textwidth]{metal_3d_multiview.png}
-    \caption{金属柱与金属铲全阵列 3D CF-BP 多视角正交切片（上排为 MIP 及 $z=40.5 / 62.5\text{ cm}$ 水平切片，下排为双目标 $yOz$ 纵剖面与前景 $xOz$ 投影）}
+    \includegraphics[width=0.95\textwidth]{metal_3d_multiview.png}
+    \caption{金属柱与金属铲全阵列 3D CF-BP 多视角正交切片}
     \label{fig:p3_metal_multi}
 \end{figure}
 
-自动检测背景后墙并划定前景域后，利用三维积分图执行功率域 3D CA-CFAR 检测：
+由远端水平能量分位数自动识别背景后墙并划定前景域后，利用三维前缀和积分图执行功率域单元平均恒虚警（3D CA-CFAR）检测：
 \begin{equation}
     V_{\text{CF}}(\mathbf{v})^2 > \alpha_{\text{cfar}}\,\bar{P}_{\text{bg}}(\mathbf{v}) \;\land\;
     V_{\text{CF}}(\mathbf{v}) \ge \rho_{\text{floor}}\max_{\mathbf{u}} V_{\text{CF}}(\mathbf{u}),
     \label{eq:cfar_3d}
 \end{equation}
-其中保护单元半径 $(3,4,3)$、训练单元半径 $(7,9,6)$ 体素，$\bar{P}_{\text{bg}}(\mathbf{v})$ 为环形训练窗功率均值，$\alpha_{\text{cfar}}=6.0$，全局相对地板门限设为 $\rho_{\text{floor}}=0.02$（候选簇筛选门限 $0.04$），避免自由空间增益下拉大柱/铲峰比致金属铲被截断。对检测体素执行 26 邻域 BFS 连通域聚类后，按水平质心距 $\Delta_{xy}\le 16\text{ cm}$ 执行垂直碎片合并，将同一目标上下分离的反射团（如金属铲主体及其下方红砖托架）归入同一目标簇，并在图 \ref{fig:p3_metal_seg} 中实时标注各目标实测 CFAR 截断电平。
+其中保护单元半径 $(3,4,3)$、训练单元半径 $(7,9,6)$ 体素，门限乘子 $\alpha_{\text{cfar}}=5.5$，全局相对底噪门限取 $\rho_{\text{floor}}=0.02$（候选簇筛选门限 $0.04$）以完整保留近距较弱金属铲及其下方砖托散射团。经 26 邻域广度优先（BFS）连通域聚类与水平距离 $\Delta_{xy}\le 16\text{ cm}$ 垂直碎片归并，自动分割出两个前景目标簇（图 \ref{fig:p3_metal_seg}）。
 
-\subsubsection{对称网格截断的距离无关分类器与目标定位}
-鉴于竖直金属柱受 SIMO 镜面带约束且高度向瑞利宽度 $\Delta z_{\text{PSF}}(y)=\lambda_c y/L_z$ 随距离变化，本文构造两项距离无关的物理判别特征：（1）去增益自由空间物理 RCS 代理 $\text{RCS}_{\text{proxy}}=|V_{\text{BP}}^{\text{degain}}(\text{peak})|\cdot y^2$（消除 $1/y^2$ 自由空间扩散与人为增益函数的影响，等点距离误差仅 $0.3\%$）；（2）在无量纲高度坐标 $\tilde{z}=(z-z_{\text{pk}})/\Delta z_{\text{PSF}}(y)$ 上引入\textbf{对称网格截断上界} $z_{\text{cap}}=\min(1.35,\max\tilde{z},-\min\tilde{z})$，在等样本的上下尾带 $[+0.55,z_{\text{cap}}]$ 与 $[-z_{\text{cap}},-0.55]$ 内计算归一化高程剖面 $\hat{p}(\tilde{z})$ 的上下尾对称比 $S_{ul}$，并与同伴相对 RCS 优势 $\Delta\text{RCS}_{\text{dB}}=20\lg(\text{RCS}_{\text{proxy}}/\overline{\text{RCS}}_{\text{geo}})$ 融合形成分类综合分 $S_{\text{total}}$：
-\begin{align}
-    S_{ul} &= \frac{\operatorname{mean}_{\tilde{z}\in[+0.55,\,z_{\text{cap}}]}\hat{p}(\tilde{z})}{\max\bigl(\operatorname{mean}_{\tilde{z}\in[-z_{\text{cap}},\,-0.55]}\hat{p}(\tilde{z}),\,10^{-4}\bigr)}, \label{eq:sul} \\
-    S_{\text{sym}} &= 0.60\min\!\left(\frac{S_{ul,\text{CF}}}{1.2},\, 1\right) + 0.40\min\!\left(\frac{S_{ul,\text{BP}}}{1.2},\, 1\right), \label{eq:sym} \\
-    S_{\text{RCS}} &= 0.50 + 0.50\tanh\!\left(\frac{\Delta\text{RCS}_{\text{dB}}}{6.0}\right), \qquad
-    S_{\text{total}} = 0.50\,S_{\text{RCS}} + 0.50\,S_{\text{sym}}. \label{eq:metal_score}
-\end{align}
-对称截断将等零高点在不同距离上的偏差由 $0.090$ 压低 30 倍至 $0.003$。贯通竖柱在镜面带内上下对称，而置于红砖托架上的金属铲呈现下拖尾不对称（表 \ref{tab:p3_metal_targets}）。\textbf{物理适用边界}：$S_{ul}$ 依赖“贯通镜面柱对称性 vs 下方砖托不对称拖尾”的结构差异；若两目标均无砖托且物理 RCS 接近，单高度发射的 SIMO 阵列在镜面带内难以仅凭高程轮廓区分。
+\subsubsection{零训练距离无关物理特征判别与泛化检验}
+需要指出，实测金属数据集仅含 2 个前景目标（金属柱与金属铲各 1 个），样本量不支持有监督统计分类器的参数训练。因此，本文直接基于电磁散射几何构造两项\textbf{零训练、距离无关的物理判别量}：
+\begin{enumerate}
+    \item \textbf{自由空间距离归一化散射强度代理}：$\text{RCS}_{\text{proxy}} = |V_{\text{BP}}^{\text{degain}}(\text{peak})|\cdot y^2$，消除双程球面/柱面幅度扩散及人为增益函数的影响（等强度点目标跨距离偏差仅 $0.3\%$）；
+    \item \textbf{PSF 归一化无量纲高程上下尾对称比}：定义无量纲高度 $\tilde{z}=(z-z_{\text{pk}})/\Delta z_{\text{PSF}}(y)$，为消除有限体素网格上下距离不对称截断偏差，取对称上界 $z_{\text{cap}}=\min(1.35,\max\tilde{z},-\min\tilde{z})$，计算上下尾带对称比 $S_{ul}$ 与综合判别指标 $S_{\text{total}}$：
+\end{enumerate}
+\begin{equation}
+    S_{ul} = \frac{\operatorname{mean}_{\tilde{z}\in[+\tilde{z}_0,\,z_{\text{cap}}]}\hat{p}(\tilde{z})}{\max\bigl(\operatorname{mean}_{\tilde{z}\in[-z_{\text{cap}},\,-\tilde{z}_0]}\hat{p}(\tilde{z}),\,10^{-4}\bigr)}, \qquad
+    S_{\text{total}} = w_{\text{RCS}}\,S_{\text{RCS}} + (1-w_{\text{RCS}})\,S_{\text{sym}},
+    \label{eq:sul_score}
+\end{equation}
+其中默认尾带起算点 $\tilde{z}_0=0.55$，$S_{\text{sym}}=0.6\min(S_{ul,\text{CF}}/1.2,1)+0.4\min(S_{ul,\text{BP}}/1.2,1)$，$S_{\text{RCS}}=0.5+0.5\tanh(\Delta\text{RCS}_{\text{dB}}/6)$（默认等权 $w_{\text{RCS}}=0.5$）。实测结果列于表 \ref{tab:p3_metal_targets}：竖直贯通金属柱的散射代理为金属铲的 \textbf{$4.02\times$}（$+6.04\text{ dB}$），且在 SIMO 镜面带内上下对称（$S_{ul,\text{CF}}=0.72$），而置于红砖托架上的有限高金属铲呈明显下拖尾不对称（$S_{ul,\text{CF}}=0.48$）。
 
-\begin{table}[htbp]
+\textbf{无参稳健性与合成泛化验证}：由于两项物理量判别方向完全一致，遍历全权重区间 $w_{\text{RCS}}\in\{0,\allowbreak 0.25,\allowbreak 0.5,\allowbreak 0.75,\allowbreak 1\}$（涵盖单靠 $\text{RCS}_{\text{proxy}}$ 或单靠 $S_{\text{sym}}$ 的零组合权重情形）与 $\tilde{z}_0\in[0.45,0.65]$ 共 25 组设定，判别一致率达 \textbf{$100\%$（25/25）}，最小分类间隔为 $0.143$（单靠 RCS 间隔 $0.765$，单靠 $S_{\text{sym}}$ 间隔 $0.194$）。进一步构建 12 组含复高斯噪声的随机合成三维场景（涵盖远柱近铲、近柱远铲及相近距离 $y\in[70,155]\text{ cm}$），分类准确率达 \textbf{$100\%$（12/12）}，总体水平定位 RMSE 为 $1.45\text{ cm}$。\textbf{物理适用边界}：$S_{ul}$ 依赖“贯通镜面柱上下对称 vs 底部托架次散射下拖尾”的结构差异；若两未知目标均无底部支座且物理 RCS 相近，则固定发射高度 SIMO 体制受镜面带截断限制将难以仅凭高程包络区分。
+
+\begin{table}[!htbp]
 \centering
-\caption{问题 3.2 金属柱与金属铲三维定位、自由空间物理分类及 CFAR 统计汇总}
+\caption{问题 3.2 金属柱与金属铲三维定位、零训练物理特征及 CFAR 统计汇总}
 \label{tab:p3_metal_targets}
-\footnotesize\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
+\footnotesize\setlength{\tabcolsep}{3.6pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{lccccccc}
 \toprule
-目标语义标签 & 3D 质心 $(\bar{x},\bar{y},\bar{z})$ (cm) & $-6\text{ dB}$ 包围盒 $[x,y,z]$ (cm) & RCS 代理 & $S_{ul,\text{CF}}/S_{ul,\text{BP}}$ & 综合分 $S_{\text{total}}$ & CFAR 域 (点 / $z$) & 3D-SCR \\
+目标类别 & 3D 质心 $(\bar{x},\bar{y},\bar{z})$ (cm) & $-6\text{ dB}$ 包围盒 $[x,y,z]$ (cm) & 相对 $\text{RCS}_{\text{proxy}}$ & $S_{ul,\text{CF}}/S_{ul,\text{BP}}$ & $S_{\text{total}}$ & CFAR 域 (点 / $z$) & 3D-SCR \\
 \midrule
-\textbf{金属柱} & $(29.25,146.91,47.97)$ & $[27.0,31.5]\!\times\![138.0,156.0]\!\times\![38.5,58.5]$ & $2.58\times 10^{10}$ ($4.02\times$) & $0.72/0.87$ & $\mathbf{0.765}$ & $-12.1\text{ dB}$ ($691$, $[34.5,60.5]$) & $\mathbf{57.37\text{ dB}}$ \\
-\textbf{金属铲} & $(96.41,81.89,46.46)$ & $[94.5,99.0]\!\times\![75.0,88.5]\!\times\![40.5,52.5]$ & $6.42\times 10^{9}$ ($1.00\times$) & $0.48/0.64$ & $\mathbf{0.286}$ & $-21.5\text{ dB}$ ($518$, $[20.5,56.5]$) & $\mathbf{44.99\text{ dB}}$ \\
+\textbf{金属柱} & $\mathbf{(29.25,146.91,47.97)}$ & $[27.0,31.5]\!\times\![138.0,156.0]\!\times\![38.5,58.5]$ & $\mathbf{4.02\times}$ ($+6.04\text{ dB}$) & $0.72/0.87$ & $\mathbf{0.765}$ & $-12.1\text{ dB}$ ($691,[34.5,60.5]$) & $\mathbf{57.37\text{ dB}}$ \\
+\textbf{金属铲} & $\mathbf{(96.41,81.89,46.46)}$ & $[94.5,99.0]\!\times\![75.0,88.5]\!\times\![40.5,52.5]$ & $1.00\times$ ($-6.04\text{ dB}$) & $0.48/0.64$ & $\mathbf{0.286}$ & $-21.5\text{ dB}$ ($518,[20.5,56.5]$) & $\mathbf{44.99\text{ dB}}$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-拟合金属场景遮蔽背景后墙时，先剔除前景金属柱与金属铲投射的阴影列（$|x-x_c|\le 12\text{ cm}$），使去增益背景墙竖直偏角由 $2.02^\circ$ 降低 \textbf{8.5 倍至 $0.24^\circ$}，空间平面方程为 $-0.0220x+0.9998y-0.0042z-204.93=0$（坐标单位：$\text{cm}$；内点占比 $98.6\%$、RMSE $1.59\text{ cm}$、金属遮挡致后墙幅值平均下降 $-4.41\text{ dB}$）。
+拟合金属场景背景后墙时，剔除前景两目标后方的遮挡阴影列（$|x-x_c|\le 12\text{ cm}$），使去增益背景墙竖直偏角由 $2.02^\circ$ 降至 \textbf{$0.24^\circ$}，平面方程为 $-0.0220x+0.9998y-0.0042z-204.93=0$（内点率 $98.6\%$、RMSE $1.59\text{ cm}$，前景金属遮挡致后墙幅值平均下降 $-4.41\text{ dB}$）。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.72\textwidth]{metal_3d_segmentation.png}
-    \caption{金属柱与金属铲三维 CA-CFAR 动态分割聚类与 $-6\text{ dB}$ 核心包围盒（金属铲 $-21.5\text{ dB}$ 点云下延完整呈现下方砖托散射）}
+    \includegraphics[width=0.64\textwidth]{metal_3d_segmentation.png}
+    \caption{金属柱与金属铲三维 CA-CFAR 分割点云及 $-6\text{ dB}$ 核心包围盒定位}
     \label{fig:p3_metal_seg}
 \end{figure}
 
-\subsubsection{双轴（\texorpdfstring{$y+z$}{y+z}）网格外扩防堆积 \texorpdfstring{$L_1$}{L1}-FISTA 稀疏反演}
-为消除带外散射能量在有限反演域边界处的人工堆积，本文在匹配校准包 $50\text{ MHz}$ 升余弦窗的前向算子 $\mathbf{A}$ 中，同时对 $y$ 轴（$\pm 8\text{ cm}$）与 $z$ 轴（$[10.5,96.5]\text{ cm}$）实施\textbf{双轴网格外扩}，采用快速迭代软阈值算法（FISTA）\upcite{beck2009fista}求解稀疏反演问题：
+\subsubsection{双轴网格外扩 \texorpdfstring{$L_1$}{L1}-FISTA 稀疏反演精修}
+为抑制有限局部反演网格外的延展散射与次级回波能量在网格边界处堆积，在目标邻域（体素步长 $2.0\text{ cm}$，带内频点抽样步长 $20\text{ MHz}$，匹配 $50\text{ MHz}$ 升余弦窗）构造二区频域前向算子 $\mathbf{A}$，对 $y$ 轴（$\pm 8\text{ cm}$）与 $z$ 轴（外扩至 $[10.5,96.5]\text{ cm}$）同步实施双轴缓冲外扩，经列范数归一化与幂迭代估计 Lipschitz 步长后，采用快速迭代软阈值算法（FISTA，正则参数 $\lambda=0.08\|\mathbf{A}^{\mathrm{H}}\mathbf{b}\|_\infty$，迭代 $180$ 次）\upcite{beck2009fista}求解：
 \begin{equation}
     \hat{\mathbf{x}} = \arg\min_{\mathbf{x}}\;\frac{1}{2}\|\mathbf{A}\mathbf{x}-\mathbf{b}\|_2^2 + \lambda\|\mathbf{x}\|_1,
+    \label{eq:fista}
 \end{equation}
-再裁回内部 ROI，并在同口径主瓣切片 $|y-y_c|\le 2\text{ cm}$ 内对比 3D BP、3D CF-BP 与 $L_1$-FISTA（图 \ref{fig:p3_fista}）：
-\begin{itemize}
-    \item \textbf{金属柱子域}：双轴外扩吸收 $9.3\%$ 带外能量，上边界堆积由 $0.44$ 降至约 $0.11$，主峰定位于 $x=29.25\text{ cm}$、$y=144.91\text{ cm}$、$z=48.50\text{ cm}$，同口径高度半高宽（$z\text{-FWHM}$）由 $22.49\text{ cm}$ 缩至 $9.19\text{ cm}$。需要指出，$L_1$ 点稀疏先验倾向于将连续长柱收缩为离散强点，故适合用作主瓣中心精修而非替代全高轮廓估计。
-    \item \textbf{金属铲子域}：双轴外扩吸收 $14.7\%$ 带外能量后，$y$ 轴后界堆积消失，主峰回归至 $x=96.41\text{ cm}$、$y=81.89\text{ cm}$、$z=48.50\text{ cm}$（与 CF-BP 质心的 $y$ 坐标偏差为 \textbf{$0.00\text{ cm}$}），同口径 $z\text{-FWHM}$ 由 3D CF-BP 的 $14.96\text{ cm}$ 压窄至 \textbf{$11.53\text{ cm}$}（单峰切片 $8.74\text{ cm}$）；同时 3D BP/CF-BP 剖面与 $-21.5\text{ dB}$ CFAR 点云分辨出了 $z\approx 20.5\sim 28\text{ cm}$ 处的下方砖托次散射。
-\end{itemize}
+反演后裁回内部核心域，并在同口径主瓣切片 $|y-y_c|\le 2\text{ cm}$ 内对比 3D BP、3D CF-BP 与 $L_1$-FISTA（图 \ref{fig:p3_fista}）：（1）\textbf{金属柱子域}：外扩缓冲吸收了 $9.3\%$ 的域外能量，主峰定位于 $(29.25,144.91,48.50)\text{ cm}$，同口径高度半高宽（$z\text{-FWHM}$）由 $22.49\text{ cm}$ 缩至 $9.19\text{ cm}$；因 $L_1$ 点稀疏先验会将连续长柱收缩为局部强散射中心，该结果宜作中心精修而非替代全高估计。（2）\textbf{金属铲子域}：外扩缓冲吸收 $14.7\%$ 域外能量后，主峰定位于 $(96.41,81.89,48.50)\text{ cm}$（与 CF-BP 质心径向一致），同口径 $z\text{-FWHM}$ 由 $14.96\text{ cm}$ 压窄至 \textbf{$11.53\text{ cm}$}（单峰切片 $8.74\text{ cm}$）。
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
     \centering
     \includegraphics[width=0.98\textwidth]{metal_3d_z_profiles_and_fista.png}
-    \caption{对称截断 PSF 无量纲高度判别剖面（左，虚线标示金属柱对称截断界 $\pm z_{\text{cap}}$）与 $y+z$ 双轴外扩 $L_1$-FISTA 同口径主瓣切片对比（中、右）}
+    \caption{PSF 归一化无量纲高度对称剖面（左）与双轴外扩 $L_1$-FISTA 同口径主瓣高度切片对比（中、右）}
     \label{fig:p3_fista}
 \end{figure}
 \FloatBarrier
 
-\subsection{跨阶段扩展消融：校准集标定的因果最小相位 \texorpdfstring{$+114\text{ cm}$}{+114 cm} 射频馈线去鬼影}
-前文已在问题 1 的 40 组测距数据中定量检出刚性 $+114\text{ cm}$ 射频同轴馈线二次反射鬼影，并在问题 2 与问题 3 中将两墙腔体内的三团亮斑归因为前墙 A 的 $+114\text{ cm}$ 馈线平行虚像。为验证该硬件线性系统的可逆性并完成“鬼影发现$\to$机理归因$\to$因果消除”的机理互证，本文在不触碰任何检验集、墙体数据或二维/三维成像数据的前提下，仅利用问题 1 的 \textbf{10 组奇数金属板校准集}建立逐通道单次馈线反射模型：
+\subsection{跨阶段闭环验证：仅校准集标定的最小相位因果馈线去鬼影}
+为从逆问题角度进一步检验问题 1 所发现 $+114\text{ cm}$ 同轴射频馈线鬼影及问题 2/3 空腔平行虚像归因的准确性，本文在不接触任何检验集、墙体测距或二维/三维成像数据的严格隔离条件下，仅利用问题 1 的 \textbf{10 组奇数金属板校准集}建立逐通道单次馈线内部反射传递模型：
 \begin{equation}
     H_{\text{dg},i}(f_D) = 1 + \hat{\alpha}_i\,\ee^{+\jj 2\pi(f_s - f_D)\Delta\tau_{114}}, \qquad |\hat{\alpha}_i| < 1.
     \label{eq:feeder_model}
 \end{equation}
-在经校准与一阶 SVD 直射波抑制后的相干解调脉压域 $z_{i,m}^{\text{coh}}(t)$ 上，以通道质量加权跨样本相干反射能量最大化搜索共享馈线往返时延 $\Delta\tau_{114}$，并取 $M_{\text{cal}}=|\mathcal{M}_{\text{cal}}|=10$ 组校准板的实虚部分量中位数作为鲁棒反射系数估计：
-\begin{align}
-    r_{i,m}(\Delta\tau) &= \frac{z_{i,m}^{\text{coh}}\bigl(\tau_{i,m}+\Delta\tau\bigr)}{z_{i,m}^{\text{coh}}(\tau_{i,m})}, \qquad
-    \Delta\tau_{114} = \arg\max_{\Delta\tau\in[7.0,8.2]\,\text{ns}} \sum_{i=0}^{62}\omega_i\left|\frac{1}{M_{\text{cal}}}\sum_{m=1}^{M_{\text{cal}}} r_{i,m}(\Delta\tau)\right|^2, \label{eq:dtau114} \\
-    \hat{\alpha}_i &= \operatorname{median}_{m\in\mathcal{M}_{\text{cal}}}\!\bigl(\operatorname{Re}\,r_{i,m}(\Delta\tau_{114})\bigr)
-    + \jj\operatorname{median}_{m\in\mathcal{M}_{\text{cal}}}\!\bigl(\operatorname{Im}\,r_{i,m}(\Delta\tau_{114})\bigr). \label{eq:alpha_med}
-\end{align}
-实测标定结果为：共享馈线时延 $\Delta\tau_{114}=7.595\text{ ns}$（对应双程距离 $113.85\text{ cm}$）；63 通道幅值 $|\hat{\alpha}_i|\in[0.1619,\,0.5116]$（中位数 $0.3220$，全阵满足 $|\hat{\alpha}_i|<1$），且呈以发射共面第 4 行（中位数 $0.416$）为峰、向第 1 行（$0.186$）与第 8 行（$0.193$）对称衰减的空间分布（图 \ref{fig:deghost_ablation}(a)）；10 组独立距离上的跨样本相位相干度中位数达 \textbf{$0.980$}（$10\%\sim 90\%$ 分位 $0.961\sim 0.991$，最小 $0.932$）。由此构造结合 $50\text{ MHz}$ 带边升余弦平滑过渡窗 $T(f_D)$ 的最小相位因果逆滤波器：
+在相干解调脉压域 $z_{i,m}^{\text{coh}}(t)$ 上定义复回波比 $r_{i,m}(\Delta\tau)=z_{i,m}^{\text{coh}}(\tau_{i,m}+\Delta\tau)/z_{i,m}^{\text{coh}}(\tau_{i,m})$，通过通道质量加权跨样本相干能量最大化搜索共享往返时延 $\Delta\tau_{114}$，并取 10 组校准板的实虚部中位数作为鲁棒反射系数估计：
 \begin{equation}
-    W_{\text{dg},i}(f_D) = 1 + T(f_D)\left(\frac{1}{1 + \hat{\alpha}_i\,\ee^{+\jj 2\pi(f_s-f_D)\Delta\tau_{114}}} - 1\right), \qquad W_{\text{dg},i}(0)=W_{\text{dg},i}\!\left(\frac{f_s}{2}\right)=1.
+    \Delta\tau_{114} = \arg\max_{\Delta\tau\in[7.0,8.2]\,\text{ns}} \sum_{i=0}^{62}\omega_i\left|\frac{1}{M_{\text{cal}}}\sum_{m=1}^{M_{\text{cal}}} r_{i,m}(\Delta\tau)\right|^2, \quad
+    \hat{\alpha}_i = \operatorname{med}_{m}\!\bigl(\operatorname{Re} r_{i,m}\bigr) + \jj\operatorname{med}_{m}\!\bigl(\operatorname{Im} r_{i,m}\bigr).
+    \label{eq:dtau114}
+\end{equation}
+标定得共享时延 $\Delta\tau_{114}=7.595\text{ ns}$（等效单程距 $113.85\text{ cm}$）；全阵 63 路幅值 $|\hat{\alpha}_i|\in[0.1619,0.5116]$（中位数 $0.3220$，全阵满足 $|\hat{\alpha}_i|<1$），呈以发射共面第 4 行（中位数 $0.416$）为峰向第 1、8 行对称衰减的物理规律（图 \ref{fig:deghost_ablation}(a)），10 组距离上的跨样本相位相干度中位数达 \textbf{$0.980$}。由此构造带边平滑衔接的最小相位因果逆滤波器：
+\begin{equation}
+    W_{\text{dg},i}(f_D) = 1 + T(f_D)\left(\frac{1}{1 + \hat{\alpha}_i\,\ee^{+\jj 2\pi(f_s-f_D)\Delta\tau_{114}}} - 1\right), \qquad W_{\text{dg},i}(0)=W_{\text{dg},i}(f_s/2)=1.
     \label{eq:wdg_filter}
 \end{equation}
-由于全阵满足 $|\hat{\alpha}_i|<1$，带内逆算子 $[1+\hat{\alpha}_i\ee^{+\jj 2\pi(f_s-f_D)\Delta\tau_{114}}]^{-1}=\sum_{n=0}^{\infty}(-\hat{\alpha}_i)^n\ee^{+\jj 2\pi(f_s-f_D)n\Delta\tau_{114}}$ 的全部极点均位于单位圆内，级数仅含 $n\ge 0$ 的非负因果延迟项，既无非因果前振铃，又在直流与奈奎斯特频点保持实数 $1$（滤波器增益受控于 $[0.662,\,2.047]$）。将该滤波器直接迁移至全部未参与标定的测距与成像数据集，同口径对比结果见表 \ref{tab:deghost_ablation} 与图 \ref{fig:deghost_ablation}。
+因 $|\hat{\alpha}_i|<1$，带内逆算子幂级数展开 $\sum_{n=0}^{\infty}(-\hat{\alpha}_i)^n\ee^{+\jj 2\pi(f_s-f_D)n\Delta\tau_{114}}$ 的全部极点均位于单位圆内，仅含非负因果延迟项而无前振铃伪影（增益有界于 $[0.662,2.047]$）。将该滤波器零样本迁移至全部未参与标定的测距与成像数据，同口径消融结果汇总于表 \ref{tab:deghost_ablation} 与图 \ref{fig:deghost_ablation}。
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{校准集标定因果最小相位 $+114\text{ cm}$ 去鬼影滤波器的跨阶段同口径消融对比}
+\caption{仅由问题 1 金属校准集标定的因果去鬼影滤波器跨阶段零样本迁移消融对比}
 \label{tab:deghost_ablation}
-\footnotesize\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
+\footnotesize\setlength{\tabcolsep}{3.8pt}
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{llccc}
 \toprule
-阶段与评估场景 & 核心评价指标 & 基线主链路 & 因果去鬼影（仅 P1 标定） & 净变化 \\
+评估阶段与未见数据集 & 核心评价指标 & 主链路基线 & 因果去鬼影迁移 & 净变化幅度 \\
 \midrule
-问题 1 金属检验集 OOS & $+114\text{ cm}$ 鬼峰比 / 盲测距 RMSE & $28.64\%$ / $0.456\text{ cm}$ & $\mathbf{4.11\%}$ / $\mathbf{0.452\text{ cm}}$ & $\mathbf{-16.87\text{ dB}}$（主峰保留 $99.97\%$） \\
-问题 1 墙体跨目标 OOS & $+114\text{ cm}$ 鬼峰比 / 盲测距 RMSE & $30.37\%$ / $0.754\text{ cm}$ & $\mathbf{4.08\%}$ / $\mathbf{0.739\text{ cm}}$ & $\mathbf{-17.44\text{ dB}}$（主峰保留 $100.09\%$） \\
+问题 1 金属检验集 OOS & $+114\text{ cm}$ 鬼峰比 / 测距 RMSE & $28.64\%$ / $0.456\text{ cm}$ & $\mathbf{4.11\%}$ / $\mathbf{0.452\text{ cm}}$ & $\mathbf{-16.87\text{ dB}}$（主峰 $99.97\%$） \\
+问题 1 墙体跨目标 OOS & $+114\text{ cm}$ 鬼峰比 / 测距 RMSE & $30.37\%$ / $0.754\text{ cm}$ & $\mathbf{4.08\%}$ / $\mathbf{0.739\text{ cm}}$ & $\mathbf{-17.44\text{ dB}}$（主峰 $100.09\%$） \\
 问题 2 二维墙体（第 4 行） & 腔体虚像 $\text{Blob}/A$ / 腔体 $\text{RMS}/A$ & $-1.41$ / $-13.59\text{ dB}$ & $\mathbf{-12.32}$ / $\mathbf{-26.10\text{ dB}}$ & $\mathbf{-10.91}$ / $\mathbf{-12.51\text{ dB}}$ \\
-问题 2 二维墙体（第 4 行） & 后墙 $\text{SCR}_B$ / $\text{CNR}_B$ / $\text{Noise}_{\text{far}}$ & $20.60$ / $16.83$ / $-24.33\text{ dB}$ & $\mathbf{32.95}$ / $\mathbf{30.46}$ / $\mathbf{-26.03\text{ dB}}$ & $\mathbf{+12.35}$ / $\mathbf{+13.63}$ / $\mathbf{-1.70\text{ dB}}$ \\
-问题 2 二维遮挡后墙 & $\text{SCR}_{B,\text{occ}}$ / $\text{CNR}_{B,\text{occ}}$ & $1.24$ / $-6.61\text{ dB}$ & $\mathbf{11.73}$ / $\mathbf{+5.84\text{ dB}}$ & $\mathbf{+10.49}$ / $\mathbf{+12.45\text{ dB}}$（由负转正） \\
-问题 2 干砌砖扫描（$\varepsilon_r=2.5$） & 左核心 $[36,62]$ 均值变化 / 固定 SCR & $+4.47\text{ dB}$ / $-0.10\!\to\!6.07$ & $\mathbf{+7.64\text{ dB}}$ / $\mathbf{11.73\!\to\!15.32}$ & 实心砖 $4.5$ 仍退化 $-4.69\text{ dB}$ \\
+问题 2 二维墙体（第 4 行） & 后墙 $\text{SCR}_B$ / $\text{CNR}_B$ / $\text{Noise}_{\text{far}}$ & $20.60$ / $16.83$ / $-24.33\text{ dB}$ & $\mathbf{32.95}$ / $\mathbf{30.46}$ / $\mathbf{-26.03\text{ dB}}$ & $\mathbf{+12.35}$ / $\mathbf{+13.63}$ / $-1.70\text{ dB}$ \\
+问题 2 二维遮挡后墙 & $\text{SCR}_{B,\text{occ}}$ / $\text{CNR}_{B,\text{occ}}$ & $1.24$ / $-6.61\text{ dB}$ & $\mathbf{11.73}$ / $\mathbf{+5.84\text{ dB}}$ & $\mathbf{+10.49}$ / $\mathbf{+12.45\text{ dB}}$ \\
 问题 3 墙体三维成像 & 3D 腔体 $\text{Blob}/A$ / 腔体 $\text{RMS}/A$ & $+5.40$ / $-10.54\text{ dB}$ & $\mathbf{-15.31}$ / $\mathbf{-34.56\text{ dB}}$ & $\mathbf{-20.71}$ / $\mathbf{-24.02\text{ dB}}$ \\
-问题 3 墙体三维成像 & 3D $\text{SCR}_B$ / $\text{CNR}_B$ / 墙 B 竖直偏角 & $23.75$ / $20.90\text{ dB}$ / $0.90^\circ$ & $\mathbf{46.62}$ / $\mathbf{44.55\text{ dB}}$ / $\mathbf{0.30^\circ}$ & $\mathbf{+22.87}$ / $\mathbf{+23.65\text{ dB}}$ / 偏角缩 $3\times$ \\
-问题 3 墙体三维后墙 B & 内点占比 / 平面 RMSE / 一区 $\Delta\text{SCR}_B$ & $84.8\%$ / $1.94\text{ cm}$ / $+20.91\text{ dB}$ & $\mathbf{97.6\%}$ / $\mathbf{1.56\text{ cm}}$ / $\mathbf{+4.91\text{ dB}}$ & 交叉证实原一区虚增主因系斜虚像 \\
-问题 3 金属三维成像 & 金属铲 $+114\text{ cm}$ 鬼影区 / 背景墙内点 & $-16.02\text{ dB}$ / $98.6\%$ & $\mathbf{-20.55\text{ dB}}$ / $\mathbf{99.9\%}$ & $\mathbf{-4.54\text{ dB}}$（柱/铲质心漂移 $0.047 / 0.014\text{ cm}$） \\
+问题 3 墙体三维成像 & 3D $\text{SCR}_B$ / $\text{CNR}_B$ / 墙 B 偏角 & $23.75$ / $20.90\text{ dB}$ / $0.90^\circ$ & $\mathbf{46.62}$ / $\mathbf{44.55\text{ dB}}$ / $\mathbf{0.30^\circ}$ & $\mathbf{+22.87}$ / $\mathbf{+23.65\text{ dB}}$ / 内点 $97.6\%$ \\
+问题 3 金属三维成像 & 铲后鬼影区 / 目标质心最大漂移 & $-16.02\text{ dB}$ / 基准 & $\mathbf{-20.55\text{ dB}}$ / $<0.05\text{ cm}$ & $\mathbf{-4.54\text{ dB}}$（分类不变） \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
-\begin{figure}[htbp]
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.99\textwidth]{fig_causal_deghosting_ablation.png}
-    \caption{仅由问题 1 金属校准集标定的因果最小相位 $+114\text{ cm}$ 射频馈线去鬼影跨阶段消融验证（(a) 63 路反射幅值空间分布；(b) 跨目标墙体样本聚焦曲线；(c) 跨阶段 dB 净收益；(d)--(f) 二维与三维腔体虚像净化对比）}
+    \includegraphics[width=0.97\textwidth]{fig_causal_deghosting_ablation.png}
+    \caption{仅由问题 1 金属校准集标定的因果最小相位 $+114\text{ cm}$ 射频馈线去鬼影跨阶段消融验证}
     \label{fig:deghost_ablation}
 \end{figure}
 
-由表 \ref{tab:deghost_ablation} 与图 \ref{fig:deghost_ablation} 可知，因果去鬼影在全部未见过数据上取得了显著的跨场景净化效果：问题 1 金属与墙体检验集 $+114\text{ cm}$ 鬼峰分别压低 $16.87\text{ dB}$ 与 $17.44\text{ dB}$ 且主峰保留率接近 $100\%$；问题 2 二维腔体三团虚像幅值压低 $10.91\text{ dB}$、遮挡区对比度 $\text{CNR}_{B,\text{occ}}$ 由 $-6.61\text{ dB}$ 翻正至 $+5.84\text{ dB}$；问题 3 三维腔体虚像压低 $20.71\text{ dB}$、三维 $\text{SCR}_B$ 达 $46.62\text{ dB}$、后墙 B 竖直偏角收束至 $0.30^\circ$（内点占比 $97.6\%$）；金属场景中金属铲后方 $y\in[186,202]\text{ cm}$ 鬼影亦下降 $4.54\text{ dB}$，且金属柱与金属铲三维质心漂移仅为 $0.047\text{ cm}$ 与 $0.014\text{ cm}$（均 $<0.05\text{ cm}$）、自由空间 RCS 代理比（$4.03\times$）与分类分（$0.763$ vs $0.286$）保持不变。同时，跨阶段对照也揭示了逆滤波的客观物理权衡：其一，按 Parseval 能量守恒，$|\hat{\alpha}_i|\approx 0.32$ 的宽带逆滤波会引入约 $+0.5\text{ dB}$ 的晚时噪底微升（金属测距 $+0.49\text{ dB}$、三维金属柱/铲 SCR 微降 $0.69\text{ dB}$）；其二，去鬼影后二维远端噪底降低 $1.70\text{ dB}$ 且未补偿阴影区基线抬升，使穿墙左核心区 $\varepsilon_r=2.5$ 的增量峰值增益由 $+6.17\text{ dB}$ 变为 $+3.59\text{ dB}$（区域均值增益扩大至 $+7.64\text{ dB}$）。因此，系统保留无逆滤波基线作为稳健通用主链路，并将该因果去鬼影算子封装为面向强界面腔体成像的可插拔增强模块。
+表 \ref{tab:deghost_ablation} 与图 \ref{fig:deghost_ablation} 表明：因果去鬼影在未见测距检验集上将 $+114\text{ cm}$ 鬼峰压低 $16.87\sim 17.44\text{ dB}$，在二维与三维墙体场景中将腔体三团虚像分别压低 \textbf{$10.91\text{ dB}$} 与 \textbf{$20.71\text{ dB}$}，使三维后墙 $\text{SCR}_B$ 提升至 $46.62\text{ dB}$、竖直偏角收束至 $0.30^\circ$（同时一区消融的后墙 $\Delta\text{SCR}_B$ 虚高量由 $+20.91\text{ dB}$ 回落至 $+4.91\text{ dB}$，从反面证实原虚增主因确系斜向馈线虚像相消）。另一方面，依 Parseval 能量关系，$|\hat{\alpha}_i|\approx 0.32$ 的宽带逆滤波会伴随约 $+0.5\text{ dB}$ 的晚时随机噪底微升（三维金属柱/铲 SCR 微降 $0.69\text{ dB}$）。因此，工程上保留无逆滤波方案作为低噪底通用基线，将该因果逆滤波器作为强反射界面后方空腔净化的可插拔模块。
 \FloatBarrier
 
 % ==================== 第 6 节 ====================
-\section{模型敏感性分析、误差溯源与优缺点评价}
+\section{模型稳健性分析、误差溯源与优缺点评价}
 
-\subsection{关键超参数敏感性与合成抗回归验证}
-对问题 1 盲首峰相对门限 $\gamma_{\text{fsp}}$ 与 Wiener 正则化强度作宽区间扰动扫描（表 \ref{tab:sensitivity}）：$\gamma_{\text{fsp}}$ 在 $[0.30,0.50]$ 跨度内，金属板与墙体测距误差保持不变；Wiener 正则化系数在 $0.5\times\sim 2.0\times$ 区间缩放时，OOS 相干聚焦效率与测距 RMSE 波动均 $<0.007\text{ cm}$，表明参数选取稳健、不依赖精细调参。此外，在合成“近柱（$y=81.8\text{ cm}$）远铲（$y=147.0\text{ cm}$）”完全换位与等零高点压力测试中，金属分类器全部判别正确，且等点目标 RCS 代理偏差 $<15\%$、对称分偏差 $|S_{\text{sym},1}-S_{\text{sym},2}|<0.03$。
+\subsection{全链路关键超参数敏感性与外推泛化汇总}
+为系统检验三问模型是否依赖人工精细调参，表 \ref{tab:sensitivity} 汇总了贯穿问题 1、问题 2 与问题 3 的超参数扰动、距离外推与随机合成压力测试结果：
+\begin{itemize}
+    \item \textbf{问题 1 测距与正则化稳健性}：盲首峰门限 $\gamma_{\text{fsp}}\in[0.30,0.50]$ 内测距误差零变化；Wiener 正则缩放 $0.5\times\sim 2.0\times$ 时检验集 RMSE 波动 $<0.007\text{ cm}$；近距标定远距外推仍保持亚厘米级精度。
+    \item \textbf{问题 2 目标函数权重不敏感性}：对式 (\ref{eq:gain_score}) 全部 8 项权重施加 $\pm 30\%$ 与 $\pm 50\%$ 独立随机扰动（2000 次 Monte Carlo），最优点精确落于 $(0.60,2.80)$ 的比例达 $88.8\%$ 与 $74.8\%$，对应 $\text{SCR}_B$ 波动跨度仅 $1.92\text{ dB}$；无过冲约束下的零权重等权 Z-score 最优点 $(0.60,2.95)$ 与主解仅差一步邻域。
+    \item \textbf{问题 3 分割、判别与稀疏反演稳健性}：$\alpha_{\text{cfar}}\in[4.5,6.5]$ 范围内双金属目标三维质心漂移为 $0.00\text{ cm}$；FISTA 正则比 $\lambda/\|\mathbf{A}^{\mathrm{H}}\mathbf{b}\|_\infty\in[0.05,0.12]$ 内金属铲主峰零漂移（柱主峰漂移 $\le 2.00\text{ cm}$）；零训练物理判别特征在 25 组特征权重/尾带组合与 12 组含噪随机合成场景中准确率均为 $100\%$。
+\end{itemize}
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering
-\caption{问题 1 关键超参数敏感性扫描结果}
+\caption{全链路关键超参数扰动、权重敏感性与跨距离/多场景泛化检验汇总}
 \label{tab:sensitivity}
 \footnotesize\setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lccccc}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{lllc}
 \toprule
-超参数测试项 & 参数取值 & 金属 OOS $\eta_{\text{coh}}$ & 金属相位 RMS (rad) & 金属检验 RMSE & 墙体检验 RMSE \\
+所属阶段 & 敏感性 / 泛化检验项 & 扰动范围或测试设置 & 核心输出稳定性与评价结论 \\
 \midrule
-盲首峰门限 $\gamma_{\text{fsp}}$ & $0.30 / 0.35 / 0.40 / 0.45 / 0.50$ & $0.9767$ (不变) & $0.1127$ (不变) & $\mathbf{0.456\text{ cm}}$ (不变) & $\mathbf{0.754\text{ cm}}$ (不变) \\
-Wiener 正则 ($0.5\times$) & $(\text{floor}=0.01, \text{rel}=0.015)$ & $0.9767$ & $0.1126$ & $0.456\text{ cm}$ & $0.753\text{ cm}$ \\
-\textbf{Wiener 正则 (推荐)} & $(\text{floor}=0.02, \text{rel}=0.030)$ & $\mathbf{0.9767}$ & $\mathbf{0.1127}$ & $\mathbf{0.456\text{ cm}}$ & $\mathbf{0.754\text{ cm}}$ \\
-Wiener 正则 ($2.0\times$) & $(\text{floor}=0.04, \text{rel}=0.060)$ & $0.9768$ & $0.1129$ & $0.457\text{ cm}$ & $0.760\text{ cm}$ \\
+问题 1 & 盲首峰判别门限 $\gamma_{\text{fsp}}$ & $0.30,\,0.35,\,0.40,\,0.45,\,0.50$ & 金属 $0.456\text{ cm}$、墙体 $0.754\text{ cm}$（完全不变） \\
+问题 1 & Wiener 逆滤波正则缩放 & $0.5\times,\,1.0\times,\,2.0\times$ 基准正则系数 & 金属 OOS $\eta_{\text{coh}}\in[0.9767,0.9768]$，$\Delta\text{RMSE}<0.007\text{ cm}$ \\
+问题 1 & 近距标定$\to$远距外推盲测 & $48\sim 65\text{ cm}$ 标定 $\to$ $68\sim 121\text{ cm}$ 盲测 & 远距金属 $\text{RMSE}=0.186\text{ cm}$，远距墙体 $0.911\text{ cm}$ \\
+问题 2 & $J_{\text{gain}}$ 八项权重随机扰动 & $\mathrm{Uniform}[0.7,1.3]$（$\pm 30\%$, $N=2000$） & $88.8\%$ 命中 $(0.60,2.80)$，$\text{SCR}_B$ 极差 $1.92\text{ dB}$ \\
+问题 2 & 零权重标准化等权准则 & 无过冲约束下四指标等权 Z-score & 最优 $(0.60,2.95)$，与主解仅差 1 步 $r_{\max}$ 网格 \\
+问题 3 & 金属判别权重与尾带阈值 & $w_{\text{RCS}}\in[0,1]\times \tilde{z}_0\in[0.45,0.65]$（25 组） & $25/25$（$100\%$）判别一致，最小间隔 $0.143$ \\
+问题 3 & CA-CFAR 与 FISTA 超参 & $\alpha_{\text{cfar}}\in[4.5,6.5]$；$\lambda/\lambda_{\max}\in[0.05,0.12]$ & CFAR 质心漂移 $0.00\text{ cm}$；铲 FISTA 峰漂移 $0.00\text{ cm}$ \\
+问题 3 & 随机合成三维多场景泛化 & 12 组远近随机布局 + $4\%$ 复高斯噪声 & 分类准确率 $12/12$（$100\%$），水平定位 $\text{RMSE}=1.45\text{ cm}$ \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{adjustbox}
 \end{table}
 
 \subsection{系统误差与典型物理现象统一溯源}
 \begin{enumerate}
-    \item \textbf{全场景共模约 $+3.5\sim 6.6\text{ cm}$ 径向偏移（均值约 $+5\text{ cm}$）}：前墙 A（第 4 行中点法向偏移 $+3.49\text{ cm}$）、后墙 B（二维双翼 $206.6\text{ cm}$、三维 $204.3\text{ cm}$）及金属场景背景墙（$205.2\text{ cm}$）呈现出一致的正向径向偏移，源于题图 6(a) 地面 $y=0$ 标尺胶带位于 Vivaldi 阵面等效电磁相位中心前方。
-    \item \textbf{两级硬件/馈线鬼影与腔体虚像的跨场景互证}：问题 1 检出的 $+29\text{ cm}$ 与 $+114\text{ cm}$ 刚性鬼影，既解释了测距次峰和空场远端尾波的跨场景相关性，又定量对应了问题 2/3 腔体 $y\in[150,172]\text{ cm}$ 的三团亮斑；第 5.4 节仅由问题 1 金属校准集标定的最小相位因果逆滤波器，在样本隔离条件下将二维/三维腔体虚像压低 $10.91 / 20.71\text{ dB}$，从正反两面印证了该硬件反射机理。
-    \item \textbf{单发镜面高程带与平墙水平驻相效应}：固定发射高度 $z_t=54.5\text{ cm}$ 决定了竖直光滑目标在 SIMO 阵列中的可观测镜面带为 $[40.5,65.0]\text{ cm}$；平直后墙 B 沿 $x$ 轴满足 $\partial\tau/\partial x_j\approx 0$，导致一区相位消融在摧毁斜墙 A 的同时反而虚抬后墙 $\text{SCR}_B$。
+    \item \textbf{全场景共模约 $+3.5\sim 6.6\text{ cm}$ 正向径向偏移}：前墙 A（第 4 行中点法向偏移 $+3.49\text{ cm}$）、后墙 B（二维双翼 $206.6\text{ cm}$、三维 $204.3\text{ cm}$，较标称 $200\text{ cm}$ 偏后约 $5\text{ cm}$）及金属场景背景墙（$205.2\text{ cm}$）呈现一致的正向共模偏置，源于实验地面 $y=0$ 标尺基准线位于宽带 Vivaldi 天线内部等效电磁相位中心前方。
+    \item \textbf{两级硬件/馈线鬼影与空腔虚像的正反双向互证}：问题 1 定量检出的 $+29\text{ cm}$ 与 $+114\text{ cm}$ 系统内部二次反射，正向预测了问题 2/3 空腔三团平行亮斑的精确坐标（误差 $0.4\sim 2.0\text{ cm}$），反向由第 5.4 节仅基于金属校准集标定的因果逆滤波器消除（压低 $10.91/20.71\text{ dB}$），形成严密证据链。
+    \item \textbf{单发镜面高程带限制与平墙水平驻相效应}：固定发射高度 $z_t=54.5\text{ cm}$ 决定了竖直光滑界面的有效镜面回波集中于 $[40.5,65.0]\text{ cm}$；水平后墙 B 沿扫描方向满足 $\partial\tau/\partial x_j\approx 0$，解释了一区相位消融摧毁斜墙 A 却保留后墙 B 的物理根源。
 \end{enumerate}
 
 \subsection{模型的优点、局限性与推广方向}
-\textbf{主要优点}：（1）从第二奈奎斯特区欠采样相位翻转定理出发，结合跨行板卡时钟漂移、主导常相偏 $\phi_{0,i}$ 与两级硬件馈线鬼影等实测发现，三问模型间物理机理连贯自洽；（2）评估全程隔离样本与几何真值（独立检验集盲测、$G=1$ 初图盲寻优、固定杂波分母全谱介电扫描、去增益无偏三维脊点云），并借助 GPU 双精度累加实现了秒级全阵列三维成像。
+\textbf{主要优点}：（1）紧扣第二奈奎斯特区欠采样谱共轭翻转特性、多板卡慢时钟漂移、宽带常相偏 $\phi_{0,i}$ 与同轴馈线内部反射等实测物理特征，四级模型物理意义透明、参数传递严密；（2）坚持同域分层盲测、近距外推盲测、权重随机扰动检验与无真值初图引导寻优，结论稳健可靠，且基于 GPU 双精度累加实现了秒级全阵列三维重建。
 
-\textbf{局限性与推广}：（1）单发固定高度体制使竖直光滑目标在高程向受镜面覆盖带物理限制，若拓展至多发多收（MIMO）垂直分集扫描，则可恢复目标全高度轮廓并消除等 RCS 对称目标的分类盲区；（2）第 5.4 节已实现针对主导 $+114\text{ cm}$ 射频馈线反射的最小相位因果逆滤波消融净化，后续可进一步结合阵列前端实测冲击响应，探索 $+29\text{ cm}$ 与 $+114\text{ cm}$ 双级联正则化稀疏反卷积，以在控制宽带噪底放大的同时兼顾近距前端反射抑制。本文全部 63 路接收通道校准参数明细表、40 组测距逐组输出与核心实现代码附于附录 A--C（不计入正文页数），辅助工具使用情况见随文提交的 AI 使用说明。
+\textbf{局限性与推广}：（1）单发固定高度（SIMO）体制使竖直光滑目标在高程向受镜面反射带截断，且实测金属目标样本量有限；若拓展至多发多收（MIMO）竖直分集阵列采集，则可恢复目标全高度轮廓并构建大样本统计分类模型；（2）第 5.4 节针对主导 $+114\text{ cm}$ 馈线二次反射构建了单极点族最小相位逆滤波器，后续可结合实测前端散射参数（S 参数）建立 $+29\text{ cm}$ 与 $+114\text{ cm}$ 双级联带限正则化反卷积模型，在抑制宽带噪底抬升的同时兼顾近距前端失配伪影消除。（注：全部 63 路接收通道校准参数明细表、40 组测距逐组输出及核心实现代码将于终稿附录汇编，辅助工具使用说明随文单独提交。）
 
 % ==================== 参考文献 ====================
 \phantomsection
