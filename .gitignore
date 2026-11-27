@@ -41,3 +41,4 @@ Thumbs.db
 
 # Local documentation & audit archives (excluded from remote repository)
 docs/
+AGENTS.md
