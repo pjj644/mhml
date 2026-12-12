@@ -33,12 +33,13 @@ from common import (
 def configure_matplotlib_chinese() -> None:
     """Configure clean Chinese font rendering with minus-sign fix on Windows/Linux."""
     matplotlib.rcParams["font.sans-serif"] = [
-        "SimHei",
         "Microsoft YaHei",
+        "SimHei",
         "Noto Sans SC",
         "DejaVu Sans",
     ]
     matplotlib.rcParams["axes.unicode_minus"] = False
+    matplotlib.rcParams["savefig.dpi"] = 300
 
 
 @dataclass(frozen=True)

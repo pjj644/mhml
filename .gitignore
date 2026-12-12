@@ -38,3 +38,8 @@ paper/*.synctex.gz
 Thumbs.db
 .vscode/
 .worktrees/
+
+# Signed honor pledge & competition submission bundles
+paper/figures_en/pledge_signed.jpg
+submission_code_S418/
+submission_code_S418.zip

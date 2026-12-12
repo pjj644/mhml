@@ -941,8 +941,8 @@ def plot_metal_3d_results(
     x_cm, y_cm, z_cm = grid.x_cm, grid.y_cm, grid.z_cm
 
     # 1. Multi-view slices (xOy MIP + slices + yOz cuts through each target)
-    fig, axes = plt.subplots(2, 3, figsize=(13.6, 8.4), dpi=200, constrained_layout=True)
-    leg_kw = dict(facecolor="#1a1a1a", edgecolor="#cccccc", labelcolor="white", framealpha=0.80)
+    fig, axes = plt.subplots(2, 3, figsize=(13.6, 8.2), dpi=300, constrained_layout=True)
+    leg_kw = dict(facecolor="#1a1a1a", edgecolor="#cccccc", labelcolor="white", framealpha=0.82)
     ax = axes[0, 0]
     mip_xy = np.max(vol_db, axis=2)
     ax.imshow(
@@ -952,15 +952,15 @@ def plot_metal_3d_results(
     )
     for t in analysis.targets:
         short_lbl = "金属柱" if "柱" in t.semantic_label else ("金属铲" if "铲" in t.semantic_label else t.semantic_label)
-        ax.plot(t.centroid_x_cm, t.centroid_y_cm, "c+", markersize=12, mew=2.2)
-        ax.text(t.centroid_x_cm + 3, t.centroid_y_cm + 4, short_lbl, color="cyan", fontsize=10.0, fontweight="bold")
+        ax.plot(t.centroid_x_cm, t.centroid_y_cm, "c+", markersize=13, mew=2.3)
+        ax.text(t.centroid_x_cm + 3, t.centroid_y_cm + 4, short_lbl, color="cyan", fontsize=11.0, fontweight="bold")
     if analysis.background_wall is not None:
         ax.axhline(analysis.background_wall.y_at_x0_zmid_cm, color="lime", ls="--", lw=1.6, label="背景后墙")
-        ax.legend(loc="upper right", fontsize=9.2, **leg_kw)
-    ax.set_title("xOy 最大值投影 (MIP over z)", fontsize=11.0)
-    ax.set_xlabel("x (cm)", fontsize=10.5)
-    ax.set_ylabel("y (cm)", fontsize=10.5)
-    ax.tick_params(labelsize=9.5)
+        ax.legend(loc="upper right", fontsize=10.0, **leg_kw)
+    ax.set_title("xOy 最大值投影 (MIP over z)", fontsize=12.0)
+    ax.set_xlabel("x (cm)", fontsize=11.4)
+    ax.set_ylabel("y (cm)", fontsize=11.4)
+    ax.tick_params(labelsize=10.4)
 
     for idx_col, z_t in enumerate([40.0, 62.0]):
         iz = int(np.argmin(np.abs(z_cm - z_t)))
@@ -970,10 +970,10 @@ def plot_metal_3d_results(
             extent=[x_cm[0], x_cm[-1], y_cm[0], y_cm[-1]],
             cmap="inferno", vmin=-35, vmax=0,
         )
-        ax.set_title(f"水平切片 xOy (z = {z_cm[iz]:.1f} cm)", fontsize=11.0)
-        ax.set_xlabel("x (cm)", fontsize=10.5)
-        ax.set_ylabel("y (cm)", fontsize=10.5)
-        ax.tick_params(labelsize=9.5)
+        ax.set_title(f"水平切片 xOy (z = {z_cm[iz]:.1f} cm)", fontsize=12.0)
+        ax.set_xlabel("x (cm)", fontsize=11.4)
+        ax.set_ylabel("y (cm)", fontsize=11.4)
+        ax.tick_params(labelsize=10.4)
 
     # Bottom row: yOz slices at target x positions + xOz foreground MIP
     for idx_t in range(min(2, len(analysis.targets))):
@@ -987,11 +987,11 @@ def plot_metal_3d_results(
         )
         ax.axvline(t.centroid_y_cm, color="cyan", ls="--", lw=1.6, label=f"质心 y={t.centroid_y_cm:.1f} cm")
         short_lbl = "金属柱" if "柱" in t.semantic_label else ("金属铲" if "铲" in t.semantic_label else t.semantic_label)
-        ax.set_title(f"纵剖面 yOz: {short_lbl} (x={x_cm[ix]:.1f} cm)", fontsize=11.0)
-        ax.set_xlabel("y (cm)", fontsize=10.5)
-        ax.set_ylabel("z (cm)", fontsize=10.5)
-        ax.tick_params(labelsize=9.5)
-        ax.legend(loc="upper right", fontsize=9.0, **leg_kw)
+        ax.set_title(f"纵剖面 yOz: {short_lbl} (x={x_cm[ix]:.1f} cm)", fontsize=12.0)
+        ax.set_xlabel("y (cm)", fontsize=11.4)
+        ax.set_ylabel("z (cm)", fontsize=11.4)
+        ax.tick_params(labelsize=10.4)
+        ax.legend(loc="upper right", fontsize=9.8, **leg_kw)
 
     ax = axes[1, 2]
     iy_fg = (y_cm >= 20.0) & (y_cm <= 175.0)
@@ -1001,31 +1001,31 @@ def plot_metal_3d_results(
         extent=[x_cm[0], x_cm[-1], z_cm[0], z_cm[-1]],
         cmap="inferno", vmin=-35, vmax=0,
     )
-    ax.set_title("前景正视投影 xOz (y∈[20, 175] cm)", fontsize=11.0)
-    ax.set_xlabel("x (cm)", fontsize=10.5)
-    ax.set_ylabel("z (cm)", fontsize=10.5)
-    ax.tick_params(labelsize=9.5)
-    cb = fig.colorbar(im, ax=axes.ravel().tolist(), shrink=0.86, pad=0.02)
-    cb.set_label("归一化三维相干幅度 (dB)", fontsize=10.5)
-    cb.ax.tick_params(labelsize=9.5)
-    fig.suptitle("金属柱与金属铲全阵列 3D CF-BP 多视角切片", fontsize=13.0, fontweight="bold")
+    ax.set_title("前景正视投影 xOz (y∈[20, 175] cm)", fontsize=12.0)
+    ax.set_xlabel("x (cm)", fontsize=11.4)
+    ax.set_ylabel("z (cm)", fontsize=11.4)
+    ax.tick_params(labelsize=10.4)
+    cb = fig.colorbar(im, ax=axes.ravel().tolist(), shrink=0.88, pad=0.02)
+    cb.set_label("归一化三维相干幅度 (dB)", fontsize=11.4)
+    cb.ax.tick_params(labelsize=10.4)
     p1 = out_path / "metal_3d_multiview.png"
-    fig.savefig(p1, bbox_inches="tight", pad_inches=0.08)
+    fig.savefig(p1, bbox_inches="tight", pad_inches=0.06)
     plt.close(fig)
     saved.append(p1)
 
-    # 2. 3D Scatter + Bounding Boxes + Background Wall
-    fig = plt.figure(figsize=(8.6, 6.2), dpi=200)
+    # 2. 3D Scatter + Bounding Boxes + Background Wall (no duplicate top title; LaTeX caption carries title)
+    fig = plt.figure(figsize=(8.4, 5.8), dpi=300)
     ax3d = fig.add_subplot(111, projection="3d")
     colors = ["#1f77b4", "#ff7f0e", "#2ca02c"]
     for i, t in enumerate(analysis.targets):
         col = colors[i % len(colors)]
         pts = np.argwhere(analysis.label_volume == t.cluster_id)
+        short_cn = "金属柱" if "柱" in t.semantic_label else ("金属铲" if "铲" in t.semantic_label else t.semantic_label)
         if pts.size > 0:
             ax3d.scatter(
                 x_cm[pts[:, 0]], y_cm[pts[:, 1]], z_cm[pts[:, 2]],
-                c=col, s=18, alpha=0.60,
-                label=f"{t.semantic_label} CFAR({t.cfar_min_rel_db:.1f} dB): ({t.centroid_x_cm:.1f}, {t.centroid_y_cm:.1f}, {t.centroid_z_cm:.1f})",
+                c=col, s=20, alpha=0.62,
+                label=f"{short_cn} CFAR({t.cfar_min_rel_db:.1f} dB): ({t.centroid_x_cm:.1f}, {t.centroid_y_cm:.1f}, {t.centroid_z_cm:.1f}) cm",
             )
         b = t.bbox_6db_cm
         xs = [b["x_min_cm"], b["x_max_cm"]]
@@ -1033,10 +1033,10 @@ def plot_metal_3d_results(
         zs = [b["z_min_cm"], b["z_max_cm"]]
         for x0 in xs:
             for y0 in ys:
-                ax3d.plot([x0, x0], [y0, y0], zs, color=col, lw=1.6)
+                ax3d.plot([x0, x0], [y0, y0], zs, color=col, lw=1.7)
         for z0 in zs:
-            ax3d.plot([xs[0], xs[1], xs[1], xs[0], xs[0]], [ys[0], ys[0], ys[1], ys[1], ys[0]], [z0]*5, color=col, lw=1.6)
-    ax3d.plot([], [], [], color="black", lw=1.6, label="实线框：-6 dB 核心包围盒（含铲下砖托）")
+            ax3d.plot([xs[0], xs[1], xs[1], xs[0], xs[0]], [ys[0], ys[0], ys[1], ys[1], ys[0]], [z0]*5, color=col, lw=1.7)
+    ax3d.plot([], [], [], color="black", lw=1.7, label="实线框：-6 dB 核心包围盒（含铲下砖托）")
 
     if analysis.background_wall is not None:
         bw = analysis.background_wall
@@ -1046,26 +1046,25 @@ def plot_metal_3d_results(
         yy = -(bw.a * (xx / 100.0) + bw.c * (zz / 100.0) + bw.d_m) / bw.b * 100.0
         ax3d.plot_surface(xx, yy, zz, color="gray", alpha=0.22, edgecolor="gray", linewidth=0.3)
 
-    ax3d.plot([0, 130], [0, 0], [54.5, 54.5], "k--", lw=1.6, alpha=0.60, label="阵列扫描轨迹 (y=0)")
+    ax3d.plot([0, 130], [0, 0], [54.5, 54.5], "k--", lw=1.7, alpha=0.65, label="阵列扫描轨迹 (y=0)")
     ax3d.set_xlim(x_cm[0], x_cm[-1])
     ax3d.set_ylim(0, y_cm[-1])
     ax3d.set_zlim(z_cm[0], z_cm[-1])
-    ax3d.set_xlabel("x (cm)", fontsize=10.5, labelpad=8)
-    ax3d.set_ylabel("y (cm)", fontsize=10.5, labelpad=8)
-    ax3d.set_zlabel("z (cm)", fontsize=10.5, labelpad=6)
-    ax3d.tick_params(labelsize=9.5)
+    ax3d.set_xlabel("x (cm)", fontsize=11.4, labelpad=8)
+    ax3d.set_ylabel("y (cm)", fontsize=11.4, labelpad=8)
+    ax3d.set_zlabel("z (cm)", fontsize=11.4, labelpad=6)
+    ax3d.tick_params(labelsize=10.2)
     ax3d.view_init(elev=28, azim=-55)
-    ax3d.set_title("金属柱与金属铲三维分割聚类及 -6 dB 包围盒定位", fontsize=12.0, pad=10)
-    ax3d.legend(loc="upper left", fontsize=9.2, framealpha=0.90)
+    ax3d.legend(loc="upper left", fontsize=9.8, framealpha=0.92)
     p2 = out_path / "metal_3d_segmentation.png"
-    fig.savefig(p2, bbox_inches="tight", pad_inches=0.08)
+    fig.savefig(p2, bbox_inches="tight", pad_inches=0.06)
     plt.close(fig)
     saved.append(p2)
 
     # 3. Range-invariant PSF-normalized z-profile comparison & expanded-grid FISTA profiles for BOTH targets
     fista_keys = list(analysis.fista_comparisons.keys())[:2]
     n_panels = 1 + len(fista_keys)
-    fig, axes = plt.subplots(1, n_panels, figsize=(13.2 if n_panels == 3 else 9.6, 4.5), dpi=200, constrained_layout=True)
+    fig, axes = plt.subplots(1, n_panels, figsize=(13.4 if n_panels == 3 else 9.6, 4.6), dpi=300, constrained_layout=True)
     if not isinstance(axes, np.ndarray):
         axes = np.array([axes])
     ax_z = axes[0]
@@ -1089,26 +1088,26 @@ def plot_metal_3d_results(
             z_tilde,
             z_prof_norm,
             "-o",
-            markersize=3.5,
-            lw=2.2,
+            markersize=3.8,
+            lw=2.3,
             label=(
                 f"{short_lbl} (RCS={t.rcs_amp_proxy:.2e}, "
                 f"$S_{{ul}}$={t.z_psf_upper_lower_ratio_cf:.2f}, 分={t.pillar_continuity_score:.2f})"
             ),
         )
     if pillar_z_cap is not None:
-        ax_z.axvline(pillar_z_cap, color="#1f77b4", ls="--", lw=1.3, alpha=0.85, label=f"对称截断 $\\pm z_{{\\mathrm{{cap}}}}=\\pm{pillar_z_cap:.2f}$")
-        ax_z.axvline(-pillar_z_cap, color="#1f77b4", ls="--", lw=1.3, alpha=0.85)
+        ax_z.axvline(pillar_z_cap, color="#1f77b4", ls="--", lw=1.4, alpha=0.85, label=f"对称截断 $\\pm z_{{\\mathrm{{cap}}}}=\\pm{pillar_z_cap:.2f}$")
+        ax_z.axvline(-pillar_z_cap, color="#1f77b4", ls="--", lw=1.4, alpha=0.85)
     ax_z.axvline(0.0, color="k", ls=":", lw=1.2)
     ax_z.axhline(0.50, color="gray", ls="--", lw=1.2, label="-6 dB 阈值 (0.50)")
-    ax_z.set_title("PSF 归一化无量纲高度剖面", fontsize=11.0)
-    ax_z.set_xlabel("无量纲高度 $\\tilde{z} = (z - z_{\\mathrm{pk}}) / \\Delta z_{\\mathrm{PSF}}(y)$", fontsize=10.5)
-    ax_z.set_ylabel("归一化 3D CF-BP 幅度", fontsize=10.5)
+    ax_z.set_title("归一化无量纲高度对称剖面", fontsize=12.0)
+    ax_z.set_xlabel("无量纲高度 $\\tilde{z} = (z - z_{\\mathrm{pk}}) / \\Delta z_{\\mathrm{PSF}}(y)$", fontsize=11.4)
+    ax_z.set_ylabel("归一化 3D CF-BP 幅度", fontsize=11.4)
     ax_z.set_xlim(-1.8, 1.8)
-    ax_z.set_ylim(0, 1.08)
-    ax_z.tick_params(labelsize=9.5)
+    ax_z.set_ylim(0, 1.12)
+    ax_z.tick_params(labelsize=10.4)
     ax_z.grid(True, alpha=0.3)
-    ax_z.legend(fontsize=8.2, loc="upper right", framealpha=0.90)
+    ax_z.legend(fontsize=9.2, loc="upper right", framealpha=0.92)
 
     for panel_idx, key in enumerate(fista_keys, start=1):
         ax_f = axes[panel_idx]
@@ -1123,22 +1122,22 @@ def plot_metal_3d_results(
         z_bp = np.max(result_3d.v_bp_abs[np.ix_(xm, ym, np.arange(z_cm.size))], axis=(0, 1))
         z_cf = np.max(vol[np.ix_(xm, ym, np.arange(z_cm.size))], axis=(0, 1))
         cf_fwhm_slice = _compute_z_extent_fwhm(z_cm, z_cf, frac=0.50)
-        ax_f.plot(z_cm, z_bp / (np.max(z_bp) + 1e-18), "--", lw=1.9, label="常规 3D BP (|Δy|≤2cm)")
-        ax_f.plot(z_cm, z_cf / (np.max(z_cf) + 1e-18), "-", lw=2.1, label=f"3D CF-BP (FWHM={cf_fwhm_slice:.1f} cm)")
-        ax_f.plot(r_grid.z_cm, z_f, "-s", markersize=3.5, lw=2.3, label=f"L1-FISTA (FWHM={f_res['z_fwhm_fista_cm']:.1f} cm)")
+        ax_f.plot(z_cm, z_bp / (np.max(z_bp) + 1e-18), "--", lw=2.0, label="常规 3D BP (|Δy|≤2cm)")
+        ax_f.plot(z_cm, z_cf / (np.max(z_cf) + 1e-18), "-", lw=2.2, label=f"3D CF-BP (FWHM={cf_fwhm_slice:.1f} cm)")
+        ax_f.plot(r_grid.z_cm, z_f, "-s", markersize=3.8, lw=2.4, label=f"L1-FISTA (FWHM={f_res['z_fwhm_fista_cm']:.1f} cm)")
         ax_f.axhline(0.5, color="gray", ls=":", lw=1.2)
         short_k = "金属柱" if "柱" in key else "金属铲"
         sub_note = "连续柱 L1 稀疏收缩对比" if "柱" in key else "铲面压缩 + 底部砖托辨识"
-        ax_f.set_title(f"高度向对比：{short_k}\n({sub_note}, |Δy|≤2 cm)", fontsize=11.0)
-        ax_f.set_xlabel("高度 z (cm)", fontsize=10.5)
-        ax_f.set_ylabel("归一化幅度", fontsize=10.5)
-        ax_f.set_ylim(0, 1.08)
-        ax_f.tick_params(labelsize=9.5)
+        ax_f.set_title(f"高度向对比：{short_k}\n({sub_note}, |Δy|≤2 cm)", fontsize=11.8)
+        ax_f.set_xlabel("高度 z (cm)", fontsize=11.4)
+        ax_f.set_ylabel("归一化幅度", fontsize=11.4)
+        ax_f.set_ylim(0, 1.12)
+        ax_f.tick_params(labelsize=10.4)
         ax_f.grid(True, alpha=0.3)
-        ax_f.legend(fontsize=8.8, loc="upper right", framealpha=0.90)
+        ax_f.legend(fontsize=9.5, loc="upper right", framealpha=0.92)
 
     p3 = out_path / "metal_3d_z_profiles_and_fista.png"
-    fig.savefig(p3, bbox_inches="tight", pad_inches=0.08)
+    fig.savefig(p3, bbox_inches="tight", pad_inches=0.06)
     plt.close(fig)
     saved.append(p3)
 
@@ -1302,6 +1301,44 @@ def evaluate_metal_sensitivity_and_generalization(
             pk = np.array(entry_f[f"{key_lbl}_peak_xyz_cm"], dtype=np.float64)
             entry_f[f"{key_lbl}_peak_drift_from_0p08_cm"] = float(np.linalg.norm(pk - base_fista_pk[key_lbl]))
 
+    # 2b. Free-space gain (gamma, r_max_m) perturbation sensitivity on real 3D metal data
+    gain_sens_rows: list[dict[str, Any]] = []
+    bp_real_cfg = BackProjectionConfig(upsample=8, interp="cubic", phase_mode="2nd_nyq", cf_eta=0.8, device="auto")
+    for gamma_v, rmax_v in ((1.00, 2.45), (1.50, 2.20), (1.50, 2.45), (1.50, 2.80), (2.00, 2.45)):
+        if abs(gamma_v - 1.50) < 1e-9 and abs(rmax_v - 2.45) < 1e-9:
+            an_g = analysis
+        else:
+            g_cfg = GainConfig(r0_m=0.50, gamma=gamma_v, beta=0.0, r_cut_m=0.80, r_max_m=rmax_v, p=6.0)
+            res_g = reconstruct_3d(
+                data,
+                x_pos_m,
+                grid=result_3d.grid,
+                tau0_sys_s=tau0_sys_s,
+                channel_weights=channel_weights,
+                gain_config=g_cfg,
+                bp_config=bp_real_cfg,
+            )
+            an_g = analyze_metal_targets_3d(res_g)
+        by_lbl_g = {t.semantic_label: t for t in an_g.targets}
+        pg = by_lbl_g.get("Metal Pillar (金属柱)")
+        sg = by_lbl_g.get("Metal Shovel (金属铲)")
+        p_drift_g = float(np.linalg.norm(np.array([pg.centroid_x_cm, pg.centroid_y_cm, pg.centroid_z_cm]) - base_p_xyz)) if pg else 999.0
+        s_drift_g = float(np.linalg.norm(np.array([sg.centroid_x_cm, sg.centroid_y_cm, sg.centroid_z_cm]) - base_s_xyz)) if sg else 999.0
+        gain_sens_rows.append(
+            {
+                "gamma": float(gamma_v),
+                "r_max_m": float(rmax_v),
+                "classified_ok": bool(pg is not None and sg is not None and pg.pillar_continuity_score > sg.pillar_continuity_score),
+                "pillar_centroid_xyz_cm": [pg.centroid_x_cm, pg.centroid_y_cm, pg.centroid_z_cm] if pg else [],
+                "pillar_drift_cm": p_drift_g,
+                "shovel_centroid_xyz_cm": [sg.centroid_x_cm, sg.centroid_y_cm, sg.centroid_z_cm] if sg else [],
+                "shovel_drift_cm": s_drift_g,
+                "rcs_ratio": float(pg.rcs_amp_proxy / max(sg.rcs_amp_proxy, 1e-30)) if (pg and sg) else 0.0,
+                "score_margin": float(pg.pillar_continuity_score - sg.pillar_continuity_score) if (pg and sg) else -999.0,
+                "bg_wall_tilt_deg": float(an_g.background_wall.tilt_from_vertical_deg) if an_g.background_wall else 999.0,
+            }
+        )
+
     # 3. 12-scene randomized synthetic generalization test (near-pillar/far-shovel, far-pillar/near-shovel, close pairs)
     rng = np.random.default_rng(seed)
     x_pos_syn = np.linspace(0.0, 1.30, 14)
@@ -1425,6 +1462,14 @@ def evaluate_metal_sensitivity_and_generalization(
                 float(min(r["shovel_z_fwhm_fista_cm"] for r in fista_rows)),
                 float(max(r["shovel_z_fwhm_fista_cm"] for r in fista_rows)),
             ],
+        },
+        "metal_gain_sensitivity": {
+            "rows": gain_sens_rows,
+            "all_classified_ok": bool(all(r["classified_ok"] for r in gain_sens_rows)),
+            "max_pillar_drift_cm": float(max(r["pillar_drift_cm"] for r in gain_sens_rows)),
+            "max_shovel_drift_cm": float(max(r["shovel_drift_cm"] for r in gain_sens_rows)),
+            "min_score_margin": float(min(r["score_margin"] for r in gain_sens_rows)),
+            "max_bg_wall_tilt_deg": float(max(r["bg_wall_tilt_deg"] for r in gain_sens_rows)),
         },
         "synthetic_12scene_generalization": {
             "n_scenes": int(n_synthetic_scenes),

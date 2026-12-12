@@ -682,9 +682,9 @@ def plot_wall_3d_results(
         vol_db[:, y_mute_mask, :] = -60.0
 
     # 1. Multi-view slices figure (dedicated 4th colorbar column prevents subgridspec overlap)
-    fig = plt.figure(figsize=(13.6, 8.4), dpi=200)
+    fig = plt.figure(figsize=(13.6, 8.2), dpi=300)
     gs = fig.add_gridspec(2, 4, width_ratios=[1.0, 1.0, 1.0, 0.042], wspace=0.28, hspace=0.30)
-    leg_kw = dict(facecolor="#1a1a1a", edgecolor="#cccccc", labelcolor="white", framealpha=0.80)
+    leg_kw = dict(facecolor="#1a1a1a", edgecolor="#cccccc", labelcolor="white", framealpha=0.82)
     z_targets = [34.5, 54.5, 74.5]
     for idx_col, z_t in enumerate(z_targets):
         iz = int(np.argmin(np.abs(z_cm - z_t)))
@@ -707,12 +707,12 @@ def plot_wall_3d_results(
             ax.plot(xs, ys, color=color, lw=2.2, label=lbl)
         ax.plot([25, 106], [37, 56], "w--", lw=1.4, alpha=0.88, label="题图5(b)标称")
         ax.plot([-20, 140], [200, 200], "w--", lw=1.4, alpha=0.88)
-        ax.set_title(f"水平切片 xOy (z = {z_cm[iz]:.1f} cm)", fontsize=11.0)
-        ax.set_xlabel("x (cm)", fontsize=10.5)
-        ax.set_ylabel("y (cm)", fontsize=10.5)
-        ax.tick_params(labelsize=9.5)
+        ax.set_title(f"水平切片 xOy (z = {z_cm[iz]:.1f} cm)", fontsize=12.0)
+        ax.set_xlabel("x (cm)", fontsize=11.4)
+        ax.set_ylabel("y (cm)", fontsize=11.4)
+        ax.tick_params(labelsize=10.4)
         if idx_col == 0:
-            ax.legend(loc="upper right", fontsize=9.0, **leg_kw)
+            ax.legend(loc="upper right", fontsize=9.8, **leg_kw)
 
     # Bottom-left: xOy MIP over z
     ax = fig.add_subplot(gs[1, 0])
@@ -728,14 +728,14 @@ def plot_wall_3d_results(
     )
     ax.plot([25, 106], [37, 56], "w--", lw=1.4, label="题图 5(b) 参考")
     ax.plot([-20, 140], [200, 200], "w--", lw=1.4)
-    ax.set_title("xOy 最大值投影 (MIP over z)", fontsize=11.0)
-    ax.set_xlabel("x (cm)", fontsize=10.5)
-    ax.set_ylabel("y (cm)", fontsize=10.5)
-    ax.tick_params(labelsize=9.5)
-    ax.legend(loc="upper right", fontsize=9.0, **leg_kw)
+    ax.set_title("xOy 最大值投影 (MIP over z)", fontsize=12.0)
+    ax.set_xlabel("x (cm)", fontsize=11.4)
+    ax.set_ylabel("y (cm)", fontsize=11.4)
+    ax.tick_params(labelsize=10.4)
+    ax.legend(loc="upper right", fontsize=9.8, **leg_kw)
 
     # Bottom-middle: Stacked dual yOz slices
-    sub_gs = gs[1, 1].subgridspec(2, 1, hspace=0.52)
+    sub_gs = gs[1, 1].subgridspec(2, 1, hspace=0.54)
     ax_yoz_wing = fig.add_subplot(sub_gs[0, 0])
     ax_yoz_mid = fig.add_subplot(sub_gs[1, 0])
 
@@ -753,10 +753,10 @@ def plot_wall_3d_results(
     ax_yoz_wing.axvline(yb_wing, color="lime", ls="--", lw=1.6, label=f"后墙B ({yb_wing:.0f} cm)")
     ax_yoz_wing.axhline(40.5, color="w", ls=":", lw=1.1, alpha=0.85)
     ax_yoz_wing.axhline(65.0, color="w", ls=":", lw=1.1, alpha=0.85, label="SIMO镜面带")
-    ax_yoz_wing.set_title(f"无遮挡翼区 yOz (x={x_cm[ix_wing]:.1f} cm)", fontsize=10.8)
-    ax_yoz_wing.set_ylabel("z (cm)", fontsize=10.0)
-    ax_yoz_wing.tick_params(labelsize=9.0)
-    ax_yoz_wing.legend(loc="lower left", fontsize=8.8, **leg_kw)
+    ax_yoz_wing.set_title(f"无遮挡翼区 yOz (x={x_cm[ix_wing]:.1f} cm)", fontsize=11.5)
+    ax_yoz_wing.set_ylabel("z (cm)", fontsize=11.0)
+    ax_yoz_wing.tick_params(labelsize=10.0)
+    ax_yoz_wing.legend(loc="lower left", fontsize=9.4, **leg_kw)
 
     ix_mid = int(np.argmin(np.abs(x_cm - 35.5)))
     ax_yoz_mid.imshow(
@@ -776,11 +776,11 @@ def plot_wall_3d_results(
     ax_yoz_mid.axvspan(150.0, 174.0, color="yellow", alpha=0.18, label="+114cm馈线虚像")
     ax_yoz_mid.axhline(40.5, color="w", ls=":", lw=1.1, alpha=0.85)
     ax_yoz_mid.axhline(65.0, color="w", ls=":", lw=1.1, alpha=0.85)
-    ax_yoz_mid.set_title(f"遮挡区纵剖面 yOz (x={x_cm[ix_mid]:.1f} cm)", fontsize=10.8)
-    ax_yoz_mid.set_xlabel("y (cm)", fontsize=10.5)
-    ax_yoz_mid.set_ylabel("z (cm)", fontsize=10.0)
-    ax_yoz_mid.tick_params(labelsize=9.0)
-    ax_yoz_mid.legend(loc="lower left", fontsize=8.6, **leg_kw)
+    ax_yoz_mid.set_title(f"遮挡区纵剖面 yOz (x={x_cm[ix_mid]:.1f} cm)", fontsize=11.5)
+    ax_yoz_mid.set_xlabel("y (cm)", fontsize=11.4)
+    ax_yoz_mid.set_ylabel("z (cm)", fontsize=11.0)
+    ax_yoz_mid.tick_params(labelsize=10.0)
+    ax_yoz_mid.legend(loc="lower left", fontsize=9.2, **leg_kw)
 
     # Bottom-right: xOz front MIP over Wall A zone (y in [25, 85] cm)
     ax = fig.add_subplot(gs[1, 2])
@@ -797,38 +797,37 @@ def plot_wall_3d_results(
     )
     ax.axhline(40.5, color="cyan", ls=":", lw=1.3, alpha=0.90)
     ax.axhline(65.0, color="cyan", ls=":", lw=1.3, alpha=0.90, label="SIMO镜面带")
-    ax.set_title("正视投影 xOz (y∈[25, 85] cm)", fontsize=11.0)
-    ax.set_xlabel("x (cm)", fontsize=10.5)
-    ax.set_ylabel("z (cm)", fontsize=10.5)
-    ax.tick_params(labelsize=9.5)
-    ax.legend(loc="lower right", fontsize=9.0, **leg_kw)
+    ax.set_title("正视投影 xOz (y∈[25, 85] cm)", fontsize=12.0)
+    ax.set_xlabel("x (cm)", fontsize=11.4)
+    ax.set_ylabel("z (cm)", fontsize=11.4)
+    ax.tick_params(labelsize=10.4)
+    ax.legend(loc="lower right", fontsize=9.8, **leg_kw)
     cax = fig.add_subplot(gs[:, 3])
     cbar = fig.colorbar(im_last, cax=cax)
-    cbar.set_label("归一化三维相干幅度 (dB)", fontsize=10.5)
-    cbar.ax.tick_params(labelsize=9.5)
-    fig.suptitle("墙体全阵列 3D CF-BP 多视角切片与平面拟合", fontsize=13.0, fontweight="bold", y=0.97)
+    cbar.set_label("归一化三维相干幅度 (dB)", fontsize=11.4)
+    cbar.ax.tick_params(labelsize=10.4)
     p1 = out_path / "wall_3d_multiview.png"
-    fig.savefig(p1, bbox_inches="tight", pad_inches=0.08)
+    fig.savefig(p1, bbox_inches="tight", pad_inches=0.06)
     plt.close(fig)
     saved.append(p1)
 
-    # 2. 3D Scatter + Fitted Planes Figure
-    fig = plt.figure(figsize=(8.6, 6.2), dpi=200)
+    # 2. 3D Scatter + Fitted Planes Figure (no duplicate top title; LaTeX caption carries title)
+    fig = plt.figure(figsize=(8.4, 5.8), dpi=300)
     ax3d = fig.add_subplot(111, projection="3d")
     pts_a = analysis.front_points_m * 100.0
     pts_b = analysis.back_points_m * 100.0
     ax3d.scatter(
         pts_a[:, 0], pts_a[:, 1], pts_a[:, 2],
         c=analysis.front_weights / (np.max(analysis.front_weights) + 1e-18),
-        cmap="Blues", s=16, alpha=0.78,
+        cmap="Blues", s=18, alpha=0.78,
     )
     ax3d.scatter(
         pts_b[:, 0], pts_b[:, 1], pts_b[:, 2],
         c=analysis.back_weights / (np.max(analysis.back_weights) + 1e-18),
-        cmap="Oranges", s=16, alpha=0.78,
+        cmap="Oranges", s=18, alpha=0.78,
     )
-    ax3d.scatter([], [], [], c="#1f77b4", s=32, alpha=0.92, label="前墙 A 局部脊点云")
-    ax3d.scatter([], [], [], c="#e6550d", s=32, alpha=0.92, label="后墙 B 局部脊点云")
+    ax3d.scatter([], [], [], c="#1f77b4", s=36, alpha=0.92, label="前墙 A 局部脊点云")
+    ax3d.scatter([], [], [], c="#e6550d", s=36, alpha=0.92, label="后墙 B 局部脊点云")
 
     for wall, color in ((analysis.front_wall, "#1f77b4"), (analysis.back_wall, "#d62728")):
         xg = np.linspace(wall.bbox_cm["x_min_cm"], wall.bbox_cm["x_max_cm"], 12)
@@ -837,19 +836,18 @@ def plot_wall_3d_results(
         yy = -(wall.a * (xx / 100.0) + wall.c * (zz / 100.0) + wall.d_m) / wall.b * 100.0
         ax3d.plot_surface(xx, yy, zz, color=color, alpha=0.28, edgecolor=color, linewidth=0.5)
 
-    ax3d.plot([-20, 140], [0, 0], [54.5, 54.5], "k-o", markersize=2.5, lw=2.0, label="发射阵元轨迹 (y=0)")
+    ax3d.plot([-20, 140], [0, 0], [54.5, 54.5], "k-o", markersize=2.8, lw=2.0, label="发射阵元轨迹 (y=0)")
     ax3d.set_xlim(x_cm[0], x_cm[-1])
     ax3d.set_ylim(0, y_cm[-1])
     ax3d.set_zlim(z_cm[0], z_cm[-1])
-    ax3d.set_xlabel("x (cm)", fontsize=10.5, labelpad=8)
-    ax3d.set_ylabel("y (cm)", fontsize=10.5, labelpad=8)
-    ax3d.set_zlabel("z (cm)", fontsize=10.5, labelpad=6)
-    ax3d.tick_params(labelsize=9.5)
+    ax3d.set_xlabel("x (cm)", fontsize=11.4, labelpad=8)
+    ax3d.set_ylabel("y (cm)", fontsize=11.4, labelpad=8)
+    ax3d.set_zlabel("z (cm)", fontsize=11.4, labelpad=6)
+    ax3d.tick_params(labelsize=10.2)
     ax3d.view_init(elev=24, azim=-58)
-    ax3d.set_title("墙体三维点云提取与 RANSAC 空间平面重建", fontsize=12.0, pad=10)
-    ax3d.legend(loc="upper left", fontsize=9.5, framealpha=0.90)
+    ax3d.legend(loc="upper left", fontsize=10.2, framealpha=0.92)
     p2 = out_path / "wall_3d_scatter_planes.png"
-    fig.savefig(p2, bbox_inches="tight", pad_inches=0.08)
+    fig.savefig(p2, bbox_inches="tight", pad_inches=0.06)
     plt.close(fig)
     saved.append(p2)
 
@@ -857,7 +855,7 @@ def plot_wall_3d_results(
     if result_2d_row is not None:
         iz = int(np.argmin(np.abs(z_cm - 54.5)))
         n_panels = 3 if result_3d_1st_nyq is not None else 2
-        fig, axes = plt.subplots(1, n_panels, figsize=(13.2 if n_panels == 3 else 9.6, 4.5), dpi=200, constrained_layout=True)
+        fig, axes = plt.subplots(1, n_panels, figsize=(13.2 if n_panels == 3 else 9.6, 4.4), dpi=300, constrained_layout=True)
         s2d = result_2d_row.v_cf[:, :, 0]
         s2d_ref = float(np.max(s2d[:, y_norm_mask])) if np.any(y_norm_mask) else float(np.max(s2d))
         s2d_db = 20.0 * np.log10(np.maximum(s2d, 1e-12) / (s2d_ref + 1e-18))
@@ -886,18 +884,17 @@ def plot_wall_3d_results(
                 vmin=-35,
                 vmax=0,
             )
-            ax.plot([25, 106], [37, 56], "w--", lw=1.3, alpha=0.85)
-            ax.plot([-20, 140], [200, 200], "w--", lw=1.3, alpha=0.85)
-            ax.set_title(title, fontsize=11.0)
-            ax.set_xlabel("x (cm)", fontsize=10.5)
-            ax.set_ylabel("y (cm)", fontsize=10.5)
-            ax.tick_params(labelsize=9.5)
+            ax.plot([25, 106], [37, 56], "w--", lw=1.4, alpha=0.88)
+            ax.plot([-20, 140], [200, 200], "w--", lw=1.4, alpha=0.88)
+            ax.set_title(title, fontsize=12.0)
+            ax.set_xlabel("x (cm)", fontsize=11.4)
+            ax.set_ylabel("y (cm)", fontsize=11.4)
+            ax.tick_params(labelsize=10.4)
         cb = fig.colorbar(im, ax=axes.ravel().tolist(), shrink=0.88)
-        cb.set_label("归一化幅度 (dB)", fontsize=10.5)
-        cb.ax.tick_params(labelsize=9.5)
-        fig.suptitle("3D 全阵列 vs 2D 单行成像杂波抑制与聚焦性能对比", fontsize=12.5, fontweight="bold")
+        cb.set_label("归一化幅度 (dB)", fontsize=11.4)
+        cb.ax.tick_params(labelsize=10.4)
         p3 = out_path / "wall_3d_vs_2d_comparison.png"
-        fig.savefig(p3, bbox_inches="tight", pad_inches=0.08)
+        fig.savefig(p3, bbox_inches="tight", pad_inches=0.06)
         plt.close(fig)
         saved.append(p3)
 

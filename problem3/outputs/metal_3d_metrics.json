@@ -11,7 +11,7 @@
     1.5,
     2.0
   ],
-  "elapsed_s": 5.213553600000012,
+  "elapsed_s": 5.4735836999998355,
   "device": "cuda",
   "gain_config": {
     "r0_m": 0.5,
@@ -621,6 +621,115 @@
         10.10980330723266,
         13.585305704957804
       ]
+    },
+    "metal_gain_sensitivity": {
+      "rows": [
+        {
+          "gamma": 1.0,
+          "r_max_m": 2.45,
+          "classified_ok": true,
+          "pillar_centroid_xyz_cm": [
+            29.28465164644255,
+            146.59603495933422,
+            47.923983279488354
+          ],
+          "pillar_drift_cm": 0.3221867062325615,
+          "shovel_centroid_xyz_cm": [
+            96.38598742315367,
+            81.75167982757945,
+            46.40978370926479
+          ],
+          "shovel_drift_cm": 0.1476753463480038,
+          "rcs_ratio": 4.077689399917813,
+          "score_margin": 0.48337317165354765,
+          "bg_wall_tilt_deg": 0.30233402554965333
+        },
+        {
+          "gamma": 1.5,
+          "r_max_m": 2.2,
+          "classified_ok": true,
+          "pillar_centroid_xyz_cm": [
+            29.274899385991368,
+            146.6988602932371,
+            47.91852416527346
+          ],
+          "pillar_drift_cm": 0.2219265699817045,
+          "shovel_centroid_xyz_cm": [
+            96.41393989202372,
+            81.89112233329763,
+            46.45745642047195
+          ],
+          "shovel_drift_cm": 0.0033572677196863263,
+          "rcs_ratio": 3.9767135371399607,
+          "score_margin": 0.4769725653941418,
+          "bg_wall_tilt_deg": 0.29710172346334485
+        },
+        {
+          "gamma": 1.5,
+          "r_max_m": 2.45,
+          "classified_ok": true,
+          "pillar_centroid_xyz_cm": [
+            29.254647575536556,
+            146.91307443642802,
+            47.972870899251895
+          ],
+          "pillar_drift_cm": 0.0,
+          "shovel_centroid_xyz_cm": [
+            96.41345794711685,
+            81.8881775475506,
+            46.45899499531656
+          ],
+          "shovel_drift_cm": 0.0,
+          "rcs_ratio": 4.020834666055843,
+          "score_margin": 0.479205307142059,
+          "bg_wall_tilt_deg": 0.23824489183690692
+        },
+        {
+          "gamma": 1.5,
+          "r_max_m": 2.8,
+          "classified_ok": true,
+          "pillar_centroid_xyz_cm": [
+            29.251421271933406,
+            146.98020379950978,
+            47.965566663110856
+          ],
+          "pillar_drift_cm": 0.06760260563252514,
+          "shovel_centroid_xyz_cm": [
+            96.41312846821342,
+            81.8861975439888,
+            46.45992258464346
+          ],
+          "shovel_drift_cm": 0.002211197054068124,
+          "rcs_ratio": 4.046663346613743,
+          "score_margin": 0.4805912596802581,
+          "bg_wall_tilt_deg": 0.1256425275072399
+        },
+        {
+          "gamma": 2.0,
+          "r_max_m": 2.45,
+          "classified_ok": true,
+          "pillar_centroid_xyz_cm": [
+            29.229515016052055,
+            147.1525588755567,
+            47.94820423634435
+          ],
+          "pillar_drift_cm": 0.24205967526628344,
+          "shovel_centroid_xyz_cm": [
+            96.44143595031714,
+            81.99073426049313,
+            46.546411594576035
+          ],
+          "shovel_drift_cm": 0.1376310642941622,
+          "rcs_ratio": 3.960026129023351,
+          "score_margin": 0.47653911340911514,
+          "bg_wall_tilt_deg": 0.1635332967088023
+        }
+      ],
+      "all_classified_ok": true,
+      "max_pillar_drift_cm": 0.3221867062325615,
+      "max_shovel_drift_cm": 0.1476753463480038,
+      "min_score_margin": 0.47653911340911514,
+      "max_bg_wall_tilt_deg": 0.30233402554965333
     },
     "synthetic_12scene_generalization": {
       "n_scenes": 12,

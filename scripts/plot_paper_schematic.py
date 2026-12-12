@@ -85,17 +85,17 @@ def plot_array_and_scene_schematic(out_path: Path | None = None) -> Path:
     ]
     for cid, text, offset, ha in ann_specs:
         ch = table[cid]
-        ax.scatter([ch.x_local_cm], [ch.z_cm], s=58, facecolors="none", edgecolors="#FF8F00", lw=1.6, zorder=4)
+        ax.scatter([ch.x_local_cm], [ch.z_cm], s=64, facecolors="none", edgecolors="#FF8F00", lw=1.7, zorder=4)
         ax.annotate(
             text,
             xy=(ch.x_local_cm, ch.z_cm),
             xytext=offset,
             textcoords="offset points",
             ha=ha,
-            fontsize=8.8,
+            fontsize=9.8,
             fontweight="bold",
             color="#E65100" if cid == 26 else "#263238",
-            arrowprops=dict(arrowstyle="-", color="#78909C", lw=0.8),
+            arrowprops=dict(arrowstyle="-", color="#78909C", lw=0.9),
             zorder=6,
         )
 
@@ -103,13 +103,13 @@ def plot_array_and_scene_schematic(out_path: Path | None = None) -> Path:
     ax.annotate(
         "Tx (4,4)\n(0, 54.5)",
         xy=(tx_x, tx_z),
-        xytext=(-14, -22),
+        xytext=(-14, -24),
         textcoords="offset points",
         ha="right",
-        fontsize=8.8,
+        fontsize=9.8,
         fontweight="bold",
         color="#B71C1C",
-        arrowprops=dict(arrowstyle="->", color="#B71C1C", lw=1.0),
+        arrowprops=dict(arrowstyle="->", color="#B71C1C", lw=1.1),
         zorder=6,
     )
     ax.annotate(
@@ -124,19 +124,19 @@ def plot_array_and_scene_schematic(out_path: Path | None = None) -> Path:
         "+x 扫描前沿: $x_{r,k}^{(j)} = x_j + (8-c)\\times 3.5$ cm",
         ha="center",
         va="bottom",
-        fontsize=8.8,
+        fontsize=9.6,
         color="#00695C",
         fontweight="bold",
     )
-    ax.text(-31.5, 81.6, "$z_r \\in [26.5, 75.5]$ cm ($\\Delta z=7$ cm)", ha="left", va="bottom", fontsize=8.8, color="#37474F")
+    ax.text(-31.5, 81.6, "$z_r \\in [26.5, 75.5]$ cm ($\\Delta z=7$ cm)", ha="left", va="bottom", fontsize=9.6, color="#37474F")
 
     ax.set_xlim(-33.0, 31.0)
-    ax.set_ylim(20.5, 86.5)
-    ax.set_xlabel("阵元局部水平坐标 $x_{\\mathrm{local}}$ (cm，第1列在+x前端)", fontsize=10.5)
-    ax.set_ylabel("阵元垂直高度 $z$ (cm)", fontsize=10.5)
-    ax.set_title("(a) 64 阵元交错平面阵列排布与右手坐标系", fontsize=11.5)
-    ax.tick_params(labelsize=9.5)
-    ax.legend(loc="lower right", fontsize=8.8, framealpha=0.92)
+    ax.set_ylim(20.5, 87.0)
+    ax.set_xlabel("阵元局部水平坐标 $x_{\\mathrm{local}}$ (cm，第1列在+x前端)", fontsize=11.5)
+    ax.set_ylabel("阵元垂直高度 $z$ (cm)", fontsize=11.5)
+    ax.set_title("(a) 64 阵元交错平面阵列排布与右手坐标系", fontsize=12.2)
+    ax.tick_params(labelsize=10.4)
+    ax.legend(loc="lower right", fontsize=9.6, framealpha=0.92)
 
     # ------------------------------------------------------------------
     # (b) Top-down xOy geometry of dual-wall & metal targets scenes
@@ -145,9 +145,9 @@ def plot_array_and_scene_schematic(out_path: Path | None = None) -> Path:
 
     # Array scanning track at y = 0
     ax2.plot([-20.0, 140.0], [0.0, 0.0], color="#263238", lw=3.0, label="阵列扫描轨 $y=0$ (墙体 $[-20,140]$, 金属 $[0,130]$ cm)")
-    ax2.scatter([0.0, 60.0, 130.0], [0.0, 0.0, 0.0], s=30, color="#263238", zorder=4)
-    ax2.annotate("", xy=(138.0, 6.0), xytext=(105.0, 6.0), arrowprops=dict(arrowstyle="->", color="#263238", lw=1.5))
-    ax2.text(121.0, 8.5, "+x 扫描", ha="center", fontsize=8.8, color="#263238")
+    ax2.scatter([0.0, 60.0, 130.0], [0.0, 0.0, 0.0], s=32, color="#263238", zorder=4)
+    ax2.annotate("", xy=(138.0, 6.0), xytext=(105.0, 6.0), arrowprops=dict(arrowstyle="->", color="#263238", lw=1.6))
+    ax2.text(121.0, 9.0, "+x 扫描", ha="center", fontsize=9.6, color="#263238")
 
     # Front Wall A polygon: (25, 37) -> (106, 56) cm, thickness 10.5 cm along outward normal
     p1 = np.array([25.0, 37.0])
@@ -182,10 +182,10 @@ def plot_array_and_scene_schematic(out_path: Path | None = None) -> Path:
         )
     )
     # Left core ray & right edge diffraction ray
-    ax2.plot([48.0, 48.0], [0.0, 200.0], color="#00897B", ls="-.", lw=1.3, alpha=0.8)
-    ax2.text(46.0, 122.0, "直穿左核心\n(延时聚焦)", fontsize=8.2, color="#00695C", ha="right")
-    ax2.plot([106.0, 85.0], [56.0, 200.0], color="#EF6C00", ls=":", lw=1.5, alpha=0.9)
-    ax2.text(88.0, 118.0, "右端边缘\n绕射干扰", fontsize=8.2, color="#E65100", ha="left")
+    ax2.plot([48.0, 48.0], [0.0, 200.0], color="#00897B", ls="-.", lw=1.4, alpha=0.85)
+    ax2.text(46.0, 120.0, "直穿左核心\n(延时聚焦)", fontsize=9.4, color="#00695C", ha="right")
+    ax2.plot([106.0, 85.0], [56.0, 200.0], color="#EF6C00", ls=":", lw=1.6, alpha=0.9)
+    ax2.text(88.0, 118.0, "右端边缘\n绕射干扰", fontsize=9.4, color="#E65100", ha="left")
 
     # Back Wall B: y = 200..235 cm
     ax2.add_patch(
@@ -213,19 +213,19 @@ def plot_array_and_scene_schematic(out_path: Path | None = None) -> Path:
             ls="--",
         )
     )
-    ax2.scatter([96.4], [81.9], s=95, marker="s", color="#8E24AA", zorder=5, label="问题3.2 金属铲+砖托 ~(96, 82) cm")
-    ax2.scatter([29.3], [146.9], s=110, marker="o", color="#1565C0", zorder=5, label="问题3.2 竖直金属柱 ~(29, 147) cm")
-    ax2.text(96.4, 92.0, "金属铲\n(含砖托)", ha="center", va="bottom", fontsize=8.6, color="#6A1B9A", fontweight="bold")
-    ax2.text(29.3, 156.0, "竖直金属柱", ha="center", va="bottom", fontsize=8.6, color="#0D47A1", fontweight="bold")
+    ax2.scatter([96.4], [81.9], s=100, marker="s", color="#8E24AA", zorder=5, label="问题3.2 金属铲+砖托 ~(96, 82) cm")
+    ax2.scatter([29.3], [146.9], s=115, marker="o", color="#1565C0", zorder=5, label="问题3.2 竖直金属柱 ~(29, 147) cm")
+    ax2.text(96.4, 92.0, "金属铲\n(含砖托)", ha="center", va="bottom", fontsize=9.6, color="#6A1B9A", fontweight="bold")
+    ax2.text(29.3, 156.0, "竖直金属柱", ha="center", va="bottom", fontsize=9.6, color="#0D47A1", fontweight="bold")
 
     ax2.set_xlim(-22.0, 142.0)
-    ax2.set_ylim(-10.0, 278.0)
-    ax2.set_xlabel("水平扫描坐标 $x$ (cm)", fontsize=10.5)
-    ax2.set_ylabel("垂直探测距离 $y$ (cm)", fontsize=10.5)
-    ax2.set_title("(b) 双墙穿墙成像与金属多目标场景俯视几何 (xOy)", fontsize=11.5)
-    ax2.tick_params(labelsize=9.5)
+    ax2.set_ylim(-10.0, 282.0)
+    ax2.set_xlabel("水平扫描坐标 $x$ (cm)", fontsize=11.5)
+    ax2.set_ylabel("垂直探测距离 $y$ (cm)", fontsize=11.5)
+    ax2.set_title("(b) 双墙穿墙成像与金属多目标场景俯视几何 (xOy)", fontsize=12.2)
+    ax2.tick_params(labelsize=10.4)
     ax2.grid(True, linestyle="--", alpha=0.30)
-    ax2.legend(loc="upper right", fontsize=7.8, framealpha=0.90)
+    ax2.legend(loc="upper right", fontsize=8.8, framealpha=0.92)
 
     fig.savefig(out_path)
     plt.close(fig)
